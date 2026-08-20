@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @page {
+            size: A5;
+            margin: 15mm;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 11pt;
+            line-height: 1.4;
+            color: #333;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .header img {
+            max-width: 80px;
+            max-height: 80px;
+        }
+        .header h1 {
+            font-size: 14pt;
+            margin: 5px 0;
+        }
+        .header p {
+            font-size: 9pt;
+            margin: 2px 0;
+            color: #666;
+        }
+        .receipt-title {
+            text-align: center;
+            font-size: 12pt;
+            font-weight: bold;
+            margin: 15px 0;
+            text-decoration: underline;
+        }
+        .receipt-number {
+            text-align: center;
+            font-size: 10pt;
+            margin-bottom: 15px;
+        }
+        .info-table {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+        .info-table td {
+            padding: 3px 0;
+        }
+        .info-table td:first-child {
+            font-weight: bold;
+            width: 120px;
+        }
+        .amount-box {
+            border: 2px solid #333;
+            padding: 10px;
+            margin: 15px 0;
+            text-align: center;
+        }
+        .amount-box .amount {
+            font-size: 14pt;
+            font-weight: bold;
+        }
+        .amount-box .amount-words {
+            font-size: 10pt;
+            font-style: italic;
+            margin-top: 5px;
+        }
+        .balance-table {
+            width: 100%;
+            margin: 15px 0;
+            border-collapse: collapse;
+        }
+        .balance-table td {
+            padding: 3px 5px;
+            border: 1px solid #ccc;
+        }
+        .footer {
+            margin-top: 30px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .footer-stamp {
+            text-align: center;
+            width: 100px;
+            height: 60px;
+            border: 1px dashed #999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8pt;
+            color: #999;
+        }
+        .footer-signature {
+            text-align: center;
+            width: 150px;
+        }
+        .footer-signature .line {
+            border-top: 1px solid #333;
+            margin-top: 40px;
+            padding-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        {% if school.logo %}
+        <img src="{{ school.logo.url }}" alt="Logo">
+        {% endif %}
+        <h1>{{ school.name|upper }}</h1>
+        <p>{{ school.address }}</p>
+        <p>Tél: {{ school.phone }} | Email: {{ school.email }}</p>
+        <p>République Démocratique du Congo</p>
+    </div>
+
+    <div class="receipt-title">REÇU DE PAIEMENT</div>
+    <div class="receipt-number">N°: {{ payment.receipt_number }}</div>
+
+    <table class="info-table">
+        <tr>
+            <td>Élève:</td>
+            <td>{{ student.first_name }} {{ student.last_name }}</td>
+        </tr>
+        <tr>
+            <td>Matricule:</td>
+            <td>{{ student.matricule }}</td>
+        </tr>
+        <tr>
+            <td>Classe:</td>
+            <td>{{ payment.school_class.name }}</td>
+        </tr>
+        <tr>
+            <td>Année:</td>
+            <td>{{ payment.school_year.name }}</td>
+        </tr>
+    </table>
+
+    <table class="info-table">
+        <tr>
+            <td>Date:</td>
+            <td>{{ payment.payment_date|date:"d/m/Y" }}</td>
+        </tr>
+        <tr>
+            <td>Motif:</td>
+            <td>{{ payment.motif }}</td>
+        </tr>
+        <tr>
+            <td>Mode:</td>
+            <td>{{ payment.get_payment_method_display }}</td>
+        </tr>
+    </table>
+
+    <div class="amount-box">
+        <div class="amount">{{ payment.amount }} FC</div>
+        <div class="amount-words">({{ amount_words }})</div>
+    </div>
+
+    <div class="footer">
+        <div class="footer-stamp">CACHET</div>
+        <div class="footer-signature">
+            <div class="line">
+                {{ payment.recorded_by.get_full_name }}<br>
+                <small>Caissier</small>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
