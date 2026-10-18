@@ -1,3 +1,94 @@
-from django.shortcuts import render
+from django.db import transaction as db_transaction
+from django.utils import timezone
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
-# Create your views here.
+from core.views import CreatedByMixin
+from treasury.models import Transaction
+
+from .models import Payslip, PayslipLine, SalaryAdvance, SalaryContract
+from .serializers import (
+    PayslipLineSerializer,
+    PayslipSerializer,
+    SalaryAdvanceSerializer,
+    SalaryContractSerializer,
+)
+
+
+class SalaryContractViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = SalaryContract.objects.all().select_related("staff")
+    serializer_class = SalaryContractSerializer
+    filterset_fields = ["school", "staff", "currency", "is_active"]
+
+
+class SalaryAdvanceViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = SalaryAdvance.objects.all().select_related("staff", "transaction")
+    serializer_class = SalaryAdvanceSerializer
+    filterset_fields = ["staff", "currency", "recovery_plan"]
+
+
+class PayslipViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = Payslip.objects.all().select_related("staff").prefetch_related("lines")
+    serializer_class = PayslipSerializer
+    filterset_fields = ["staff", "period", "status", "currency"]
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        """POST /payslips/{id}/approve/ — DRAFT -> APPROVED (Director)."""
+        payslip = self.get_object()
+        if payslip.status != Payslip.Status.DRAFT:
+            return Response(
+                {"detail": "Only draft payslips can be approved."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        payslip.status = Payslip.Status.APPROVED
+        payslip.save(update_fields=["status"])
+        return Response(PayslipSerializer(payslip).data)
+
+    @action(detail=True, methods=["post"])
+    def pay(self, request, pk=None):
+        """POST /payslips/{id}/pay/ — APPROVED -> PAID, posts SALARY_PAYMENT."""
+        payslip = self.get_object()
+        if payslip.status != Payslip.Status.APPROVED:
+            return Response(
+                {"detail": "Only approved payslips can be paid."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        cash_box_id = request.data.get("cash_box")
+        if not cash_box_id:
+            return Response(
+                {"cash_box": ["A cash box is required."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        from treasury.models import CashBox
+
+        cash_box = CashBox.objects.get(pk=cash_box_id)
+        with db_transaction.atomic():
+            number = Transaction.allocate_number(
+                cash_box, Transaction.Type.SALARY_PAYMENT
+            )
+            trx = Transaction.objects.create(
+                school=payslip.school,
+                created_by=request.user,
+                cash_box=cash_box,
+                type=Transaction.Type.SALARY_PAYMENT,
+                number=number,
+                amount=payslip.net,
+                currency=payslip.currency,
+                reason=f"Payslip {payslip.period} — {payslip.staff}",
+                payroll_ref=str(payslip.id),
+                status=Transaction.Status.POSTED,
+                posted_at=timezone.now(),
+            )
+            payslip.status = Payslip.Status.PAID
+            payslip.transaction = trx
+            payslip.number = number
+            payslip.save(update_fields=["status", "transaction", "number"])
+        return Response(PayslipSerializer(payslip).data)
+
+
+class PayslipLineViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = PayslipLine.objects.all().select_related("payslip")
+    serializer_class = PayslipLineSerializer
+    filterset_fields = ["payslip", "type"]
