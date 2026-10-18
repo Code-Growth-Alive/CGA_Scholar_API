@@ -1,7 +1,3 @@
-"""
-Django settings for CGA Scholar project.
-"""
-
 import os
 from pathlib import Path
 
@@ -105,7 +101,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # ---------------------------------------------------------------------------
 
 LANGUAGE_CODE = "fr-fr"
-TIME_ZONE = "Africa/Kinshasa"
+TIME_ZONE = "Africa/Kigali"
 USE_I18N = True
 USE_TZ = True
 
