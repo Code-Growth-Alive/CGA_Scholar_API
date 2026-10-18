@@ -1,3 +1,166 @@
-from django.shortcuts import render
+from django.db import transaction as db_transaction
+from django.utils import timezone
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
-# Create your views here.
+from core.views import CreatedByMixin
+
+from .models import (
+    Attachment,
+    CashBox,
+    CashClosure,
+    ExpenseCategory,
+    ExchangeRate,
+    Transaction,
+)
+from .serializers import (
+    AttachmentSerializer,
+    CashBoxSerializer,
+    CashClosureSerializer,
+    ExpenseCategorySerializer,
+    ExchangeRateSerializer,
+    TransactionSerializer,
+)
+
+
+class CashBoxViewSet(viewsets.ModelViewSet):
+    queryset = CashBox.objects.all().select_related("direction", "cashier")
+    serializer_class = CashBoxSerializer
+    filterset_fields = ["school", "direction", "is_active"]
+    search_fields = ["code", "label"]
+
+    @action(detail=True, methods=["get"])
+    def journal(self, request, pk=None):
+        """GET /cash-boxes/{id}/journal/?from=&to=&type=&currency="""
+        box = self.get_object()
+        qs = box.transactions.all()
+        date_from = request.query_params.get("from")
+        date_to = request.query_params.get("to")
+        tx_type = request.query_params.get("type")
+        currency = request.query_params.get("currency")
+        if date_from:
+            qs = qs.filter(date__gte=date_from)
+        if date_to:
+            qs = qs.filter(date__lte=date_to)
+        if tx_type:
+            qs = qs.filter(type=tx_type)
+        if currency:
+            qs = qs.filter(currency=currency)
+        return Response(TransactionSerializer(qs, many=True).data)
+
+
+class ExpenseCategoryViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = ExpenseCategory.objects.all()
+    serializer_class = ExpenseCategorySerializer
+    filterset_fields = ["school", "direction"]
+
+
+class ExchangeRateViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = ExchangeRate.objects.all()
+    serializer_class = ExchangeRateSerializer
+    filterset_fields = ["school", "date", "source_currency", "target_currency"]
+
+    def perform_create(self, serializer):
+        serializer.save(set_by=self.request.user, created_by=self.request.user)
+
+
+class TransactionViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = Transaction.objects.all().select_related(
+        "cash_box", "student", "fee_item", "category"
+    )
+    serializer_class = TransactionSerializer
+    filterset_fields = ["cash_box", "type", "status", "currency", "student"]
+
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        cash_box = data["cash_box"]
+        tx_type = data["type"]
+        tx_date = data.get("date", timezone.now().date())
+        idempotency_key = data.get("idempotency_key")
+        with db_transaction.atomic():
+            if idempotency_key:
+                existing = Transaction.objects.filter(
+                    school_id=cash_box.school_id, idempotency_key=idempotency_key
+                ).first()
+                if existing:
+                    serializer.instance = existing
+                    return existing
+            number = Transaction.allocate_number(cash_box, tx_type, tx_date)
+            serializer.save(
+                number=number, created_by=self.request.user,
+                posted_at=timezone.now(),
+            )
+        return serializer.instance
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        """POST /transactions/{id}/approve/ — PENDING_APPROVAL -> POSTED."""
+        tx = self.get_object()
+        if tx.status != Transaction.Status.PENDING_APPROVAL:
+            return Response(
+                {"detail": "Only pending transactions can be approved."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        tx.status = Transaction.Status.POSTED
+        tx.approved_by = request.user
+        tx.posted_at = timezone.now()
+        tx.save(update_fields=["status", "approved_by", "posted_at"])
+        return Response(TransactionSerializer(tx).data)
+
+    @action(detail=True, methods=["post"])
+    def reverse(self, request, pk=None):
+        """POST /transactions/{id}/reverse/ — counter-entry, Director approval."""
+        original = self.get_object()
+        reason = request.data.get("reason")
+        if not reason:
+            return Response(
+                {"reason": ["A reason is required."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if original.status == Transaction.Status.REVERSED:
+            return Response(
+                {"detail": "Already reversed."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        counter_type = (
+            Transaction.Type.EXPENSE
+            if original.type in Transaction.INFLOW_TYPES
+            else Transaction.Type.OTHER_INCOME
+        )
+        with db_transaction.atomic():
+            number = Transaction.allocate_number(
+                original.cash_box, counter_type, original.date
+            )
+            reversal = Transaction.objects.create(
+                school=original.school,
+                created_by=request.user,
+                cash_box=original.cash_box,
+                type=counter_type,
+                number=number,
+                date=original.date,
+                amount=original.amount,
+                currency=original.currency,
+                method=original.method,
+                reason=reason,
+                student=original.student,
+                status=Transaction.Status.POSTED,
+                reversal_of=original,
+                approved_by=request.user,
+                posted_at=timezone.now(),
+            )
+            original.status = Transaction.Status.REVERSED
+            original.save(update_fields=["status"])
+        return Response(TransactionSerializer(reversal).data)
+
+
+class AttachmentViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = Attachment.objects.all()
+    serializer_class = AttachmentSerializer
+    filterset_fields = ["transaction"]
+
+
+class CashClosureViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    queryset = CashClosure.objects.all().select_related("cash_box")
+    serializer_class = CashClosureSerializer
+    filterset_fields = ["cash_box", "date", "currency"]

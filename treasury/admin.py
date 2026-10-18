@@ -1,3 +1,55 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import (
+    Attachment,
+    CashBox,
+    CashClosure,
+    ExpenseCategory,
+    ExchangeRate,
+    Transaction,
+)
+
+
+@admin.register(CashBox)
+class CashBoxAdmin(admin.ModelAdmin):
+    list_display = ["code", "label", "direction", "cashier", "school", "is_active"]
+    list_filter = ["is_active", "school"]
+
+
+@admin.register(ExpenseCategory)
+class ExpenseCategoryAdmin(admin.ModelAdmin):
+    list_display = ["label", "direction", "school"]
+
+
+@admin.register(ExchangeRate)
+class ExchangeRateAdmin(admin.ModelAdmin):
+    list_display = ["date", "source_currency", "target_currency", "rate", "school"]
+
+
+@admin.register(Transaction)
+class TransactionAdmin(admin.ModelAdmin):
+    list_display = [
+        "number", "type", "amount", "currency", "status",
+        "cash_box", "date", "student",
+    ]
+    list_filter = ["type", "status", "currency"]
+    search_fields = ["number", "reference", "counterparty"]
+
+    def has_change_permission(self, request, obj=None):
+        # Posted transactions are immutable everywhere, including admin.
+        if obj is not None and obj.status == Transaction.Status.POSTED:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Attachment)
+class AttachmentAdmin(admin.ModelAdmin):
+    list_display = ["transaction", "file"]
+
+
+@admin.register(CashClosure)
+class CashClosureAdmin(admin.ModelAdmin):
+    list_display = ["cash_box", "date", "currency", "theoretical_balance", "counted_balance", "gap"]
