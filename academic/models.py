@@ -6,18 +6,19 @@ from saas.models import School, SchoolYear, User
 
 
 class Direction(SchoolScopedModel):
-    """School division: kindergarten, primary, secondary."""
+    """Division de l'école : maternelle, primaire, secondaire."""
 
     class Code(models.TextChoices):
-        KINDERGARTEN = "KINDERGARTEN", "Kindergarten"
-        PRIMARY = "PRIMARY", "Primary"
-        SECONDARY = "SECONDARY", "Secondary"
+        KINDERGARTEN = "KINDERGARTEN", "Maternelle"
+        PRIMARY = "PRIMARY", "Primaire"
+        SECONDARY = "SECONDARY", "Secondaire"
 
     code = models.CharField(max_length=20, choices=Code.choices)
     name = models.CharField(max_length=100)
     description = models.TextField(null=True, blank=True)
 
     class Meta:
+        verbose_name = "direction"
         verbose_name_plural = "directions"
         unique_together = ["school", "code"]
 
@@ -34,6 +35,7 @@ class Class(TimeStampedModel):
     )
 
     class Meta:
+        verbose_name = "classe"
         verbose_name_plural = "classes"
         unique_together = ["direction", "name"]
 
@@ -42,12 +44,12 @@ class Class(TimeStampedModel):
 
 
 class Staff(User):
-    """School employee. Users with role director/supervisor/cashier are Staff too."""
+    """Employé de l'école. Les utilisateurs avec le rôle directeur/superviseur/caissier sont aussi du Personnel."""
 
     class StaffType(models.TextChoices):
-        TEACHER = "teacher", "Teacher"
-        ADMIN = "admin", "Admin"
-        SUPPORT = "support", "Support"
+        TEACHER = "teacher", "Enseignant"
+        ADMIN = "admin", "Administratif"
+        SUPPORT = "support", "Soutien"
 
     employee_number = models.CharField(max_length=20, unique=True)
     staff_type = models.CharField(
@@ -62,17 +64,21 @@ class Staff(User):
         null=True,
         blank=True,
         related_name="staff_members",
-        help_text="Null = assigned to every direction of the school.",
+        help_text="Vide = affecté à toutes les directions de l'école.",
     )
     hire_date = models.DateField(null=True, blank=True)
     photo = models.ImageField(upload_to="staff_photos/", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "personnel"
+        verbose_name_plural = "personnel"
 
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.employee_number})"
 
 
 class Student(User):
-    """School student with a login-capable account."""
+    """Élève de l'école disposant d'un compte de connexion."""
 
     matricule = models.CharField(max_length=20, unique=True)
     school = models.ForeignKey(
@@ -85,6 +91,8 @@ class Student(User):
 
     class Meta:
         ordering = ["last_name", "first_name"]
+        verbose_name = "élève"
+        verbose_name_plural = "élèves"
 
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.matricule})"
@@ -97,7 +105,7 @@ class Student(User):
 
 
 class StudentClassHistory(models.Model):
-    """Student enrollment per class and school year (transfers, promotions)."""
+    """Inscription de l'élève par classe et année scolaire (transferts, promotions)."""
 
     student = models.ForeignKey(
         Student, on_delete=models.CASCADE, related_name="class_history"
@@ -114,13 +122,15 @@ class StudentClassHistory(models.Model):
     class Meta:
         unique_together = ["student", "school_year"]
         ordering = ["-start_date"]
+        verbose_name = "historique de classe de l'élève"
+        verbose_name_plural = "historiques de classes de l'élève"
 
     def __str__(self):
         return f"{self.student} → {self.school_class} ({self.school_year})"
 
 
 class Assignment(TimeStampedModel):
-    """Teacher assignment to a class and subject for a school year."""
+    """Affectation d'un enseignant à une classe et à une matière pour une année scolaire."""
 
     staff = models.ForeignKey(
         Staff, on_delete=models.CASCADE, related_name="assignments"
@@ -135,6 +145,8 @@ class Assignment(TimeStampedModel):
 
     class Meta:
         unique_together = ["staff", "school_class", "subject", "school_year"]
+        verbose_name = "affectation"
+        verbose_name_plural = "affectations"
 
     def __str__(self):
         return f"{self.staff} → {self.school_class} ({self.subject or '—'})"

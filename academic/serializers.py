@@ -44,7 +44,7 @@ class StaffSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-        validated_data.pop("created_by", None)  # User MTI has no created_by
+        validated_data.pop("created_by", None)  # Le MTI de User n'a pas de champ created_by
         password = validated_data.pop("password", None)
         staff = Staff(**validated_data)
         if password:
@@ -79,7 +79,7 @@ class StudentSerializer(serializers.ModelSerializer):
         read_only_fields = ["matricule"]
 
     def create(self, validated_data):
-        validated_data.pop("created_by", None)  # User MTI has no created_by
+        validated_data.pop("created_by", None)  # Le MTI de User n'a pas de champ created_by
         password = validated_data.pop("password", None)
         student = Student(**validated_data)
         if password:

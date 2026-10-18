@@ -57,7 +57,7 @@ class StudentClassHistoryViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
 
 class AssignmentViewSet(CreatedByMixin, viewsets.ModelViewSet):
-    """GET /assignments?staff=&class=&year= — teacher ↔ class/subject matrix."""
+    """GET /assignments?staff=&class=&year= — matrice enseignant ↔ classe/matière."""
 
     queryset = Assignment.objects.all().select_related(
         "staff", "school_class", "school_year"
