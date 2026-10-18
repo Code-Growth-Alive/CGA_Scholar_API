@@ -1,130 +1,140 @@
 from django.db import models
-from saas.models import User, SchoolYear
+from django.utils import timezone
+
+from core.models import SchoolScopedModel, TimeStampedModel
+from saas.models import School, SchoolYear, User
+
+
+class Direction(SchoolScopedModel):
+    """School division: kindergarten, primary, secondary."""
+
+    class Code(models.TextChoices):
+        KINDERGARTEN = "KINDERGARTEN", "Kindergarten"
+        PRIMARY = "PRIMARY", "Primary"
+        SECONDARY = "SECONDARY", "Secondary"
+
+    code = models.CharField(max_length=20, choices=Code.choices)
+    name = models.CharField(max_length=100)
+    description = models.TextField(null=True, blank=True)
+
+    class Meta:
+        verbose_name_plural = "directions"
+        unique_together = ["school", "code"]
+
+    def __str__(self):
+        return self.name
+
+
+class Class(TimeStampedModel):
+    name = models.CharField(max_length=100)
+    level = models.CharField(max_length=50, null=True, blank=True)
+    option = models.CharField(max_length=100, null=True, blank=True)
+    direction = models.ForeignKey(
+        Direction, on_delete=models.CASCADE, related_name="classes"
+    )
+
+    class Meta:
+        verbose_name_plural = "classes"
+        unique_together = ["direction", "name"]
+
+    def __str__(self):
+        return self.name
+
 
 class Staff(User):
-    TYPE_CHOICES = [
-        ('teacher', 'Teacher'),
-        ('admin', 'Admin'),
-        ('support', 'Support'),
-        ('director', 'Director'),
-        ('cashier', 'Cashier'),
-    ]
-    type = models.CharField(max_length=10, choices=TYPE_CHOICES, null=True, blank=True)
-    phone_number = models.CharField(max_length=15, null=True, blank=True)
-    employee_id = models.CharField(max_length=20, unique=True)
-    school = models.ForeignKey('School', on_delete=models.CASCADE, related_name='staff_members', null=True, blank=True)
-    staff_type = models.CharField(max_length=10, choices=TYPE_CHOICES, null=True, blank=True)
+    """School employee. Users with role director/supervisor/cashier are Staff too."""
+
+    class StaffType(models.TextChoices):
+        TEACHER = "teacher", "Teacher"
+        ADMIN = "admin", "Admin"
+        SUPPORT = "support", "Support"
+
+    employee_number = models.CharField(max_length=20, unique=True)
+    staff_type = models.CharField(
+        max_length=10, choices=StaffType.choices, null=True, blank=True
+    )
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="staff_members"
+    )
+    direction = models.ForeignKey(
+        Direction,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="staff_members",
+        help_text="Null = assigned to every direction of the school.",
+    )
     hire_date = models.DateField(null=True, blank=True)
-    photo = models.ImageField(upload_to='staff_photos/', null=True, blank=True)
+    photo = models.ImageField(upload_to="staff_photos/", null=True, blank=True)
 
     def __str__(self):
-        return self.username + " (" + self.get_staff_type_display() + ")"
+        return f"{self.get_full_name() or self.username} ({self.employee_number})"
 
-    def get_full_name(self):
-        return self.first_name + " " + self.last_name
 
 class Student(User):
+    """School student with a login-capable account."""
+
     matricule = models.CharField(max_length=20, unique=True)
-    direction = models.ForeignKey('Direction', on_delete=models.SET_NULL, null=True, blank=True, related_name='students')
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="students"
+    )
     birth_date = models.DateField(null=True, blank=True)
-    photo = models.ImageField(upload_to='student_photos/', null=True, blank=True)
-    tuteur_name = models.CharField(max_length=100, null=True, blank=True)
-    tuteur_phone_number = models.CharField(max_length=15, null=True, blank=True)
-    address = models.CharField(max_length=255, null=True, blank=True)
+    photo = models.ImageField(upload_to="student_photos/", null=True, blank=True)
+    guardian_name = models.CharField(max_length=100, null=True, blank=True)
+    guardian_phone = models.CharField(max_length=15, null=True, blank=True)
+
+    class Meta:
+        ordering = ["last_name", "first_name"]
 
     def __str__(self):
-        return self.username + " (" + self.matricule + ")"
+        return f"{self.get_full_name() or self.username} ({self.matricule})"
 
-    def get_full_name(self):
-        return self.first_name + " " + self.last_name
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.matricule:
+            self.matricule = f"ELV-{timezone.now().year}-{self.pk:05d}"
+            super().save(update_fields=["matricule"])
+
 
 class StudentClassHistory(models.Model):
-    student = models.ForeignKey('Student', on_delete=models.CASCADE, related_name='class_history')
-    direction = models.ForeignKey('Direction', on_delete=models.SET_NULL, null=True, blank=True, related_name='class_history')
+    """Student enrollment per class and school year (transfers, promotions)."""
+
+    student = models.ForeignKey(
+        Student, on_delete=models.CASCADE, related_name="class_history"
+    )
+    school_class = models.ForeignKey(
+        Class, on_delete=models.CASCADE, related_name="student_history"
+    )
+    school_year = models.ForeignKey(
+        SchoolYear, on_delete=models.CASCADE, related_name="student_history"
+    )
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
-    class_id = models.ForeignKey('Class', on_delete=models.SET_NULL, null=True, blank=True, related_name='class_history')
-    school_year = models.ForeignKey('SchoolYear', on_delete=models.SET_NULL, null=True, blank=True, related_name='class_history')
+
+    class Meta:
+        unique_together = ["student", "school_year"]
+        ordering = ["-start_date"]
 
     def __str__(self):
-        return f"{self.student.username} - {self.direction.name if self.direction else 'No direction'}"
+        return f"{self.student} → {self.school_class} ({self.school_year})"
 
 
-class Direction(models.Model):
-    name = models.CharField(max_length=100)
-    description = models.TextField(null=True, blank=True)
-    director = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='directions')
-    school = models.ForeignKey('School', on_delete=models.CASCADE, related_name='directions')
+class Assignment(TimeStampedModel):
+    """Teacher assignment to a class and subject for a school year."""
 
-    def __str__(self):
-        return self.name
-
-    def get_director_name(self):
-        return self.director.username if self.director else "No director assigned"
-
-    def add_director(self, director):
-        if director and director.role == 'director':
-            self.director = director
-            self.save()
-        else:
-            raise ValueError("Invalid director. Must be a user with role 'director'.")
-
-class Cash_Box(models.Model):
-    name = models.CharField(max_length=100)
-    description = models.TextField(null=True, blank=True)
-    cashier = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='cashiers')
-    direction = models.ForeignKey('Direction', on_delete=models.CASCADE, related_name='cashiers')
-
-    def __str__(self):
-        return self.name
-
-    def get_cashier_name(self):
-        return self.cashier.username if self.cashier else "No cashier assigned"
-
-    def get_direction_name(self):
-        return self.direction.name if self.direction else "No direction assigned"
-
-    def add_cashier(self, cashier):
-        if cashier and cashier.role == 'cashier':
-            self.cashier = cashier
-            self.save()
-        else:
-            raise ValueError("Invalid cashier. Must be a user with role 'cashier'.")
-
-    def remove_cashier(self):
-        self.cashier = None
-        self.save()
-
-class Class(models.Model):
-    name = models.CharField(max_length=100)
-    description = models.TextField(null=True, blank=True)
-    direction = models.ForeignKey('Direction', on_delete=models.SET_NULL, null=True, blank=True, related_name='classes')
-
-    def __str__(self):
-        return self.name
-
-    def get_direction_name(self):
-        return self.direction.name if self.direction else "No direction assigned"
-
-    def get_school_year_name(self):
-        return self.school_year.name if self.school_year else "No school year assigned"
-
-    def add_direction(self, direction):
-        if direction and direction.role == 'director':
-            self.direction = direction
-            self.save()
-        else:
-            raise ValueError("Invalid direction. Must be a user with role 'director'.")
-
-    def remove_direction(self):
-        self.direction = None
-        self.save()
-
-class Assignment(models.Model):
-    staff_id = models.ForeignKey('User', on_delete=models.CASCADE, related_name='assignments')
-    class_id = models.ForeignKey('Class', on_delete=models.CASCADE, related_name='assignments')
-    school_year = models.ForeignKey('SchoolYear', on_delete=models.SET_NULL, null=True, blank=True, related_name='assignments')
+    staff = models.ForeignKey(
+        Staff, on_delete=models.CASCADE, related_name="assignments"
+    )
+    school_class = models.ForeignKey(
+        Class, on_delete=models.CASCADE, related_name="assignments"
+    )
     subject = models.CharField(max_length=100, null=True, blank=True)
+    school_year = models.ForeignKey(
+        SchoolYear, on_delete=models.CASCADE, related_name="assignments"
+    )
+
+    class Meta:
+        unique_together = ["staff", "school_class", "subject", "school_year"]
 
     def __str__(self):
-        return f"{self.staff_id.username} - {self.class_id.name}"
+        return f"{self.staff} → {self.school_class} ({self.subject or '—'})"
