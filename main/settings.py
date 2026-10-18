@@ -28,11 +28,12 @@ INSTALLED_APPS = [
     "django_filters",
     "drf_spectacular",
     # Local
-    "users",
-    "schools",
-    "presences",
-    "finance",
-    "receipts",
+    "academic.apps.AcademicConfig",
+    "saas.apps.SaasConfig",
+    "attendance.apps.AttendanceConfig",
+    "fees.apps.FeesConfig",
+    "payroll.apps.PayrollConfig",
+    "treasury.apps.TreasuryConfig",
 ]
 
 # ---------------------------------------------------------------------------
@@ -87,7 +88,7 @@ DATABASES = {
 # Auth
 # ---------------------------------------------------------------------------
 
-AUTH_USER_MODEL = "users.User"
+# AUTH_USER_MODEL = "users.User"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
