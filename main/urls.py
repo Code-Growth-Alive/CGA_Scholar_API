@@ -1,24 +1,39 @@
-from django.contrib import admin
-from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib import admin
+from django.urls import include, path
+from django.views.generic import RedirectView
 from drf_spectacular.views import (
     SpectacularAPIView,
-    SpectacularSwaggerView,
     SpectacularRedocView,
+    SpectacularSwaggerView,
 )
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # API
-    path("auth/", include("users.urls")),
-    path("schools/", include("schools.urls")),
-    path("presences/", include("presences.urls")),
-    path("finance/", include("finance.urls")),
+    path("", RedirectView.as_view(url="/api/docs/", permanent=False), name="home"),
+    # API (versionless: /api/...)
+    path("api/", include("core.urls")),
+    path("api/", include("saas.urls")),
+    path("api/", include("academic.urls")),
+    path("api/", include("attendance.urls")),
+    path("api/", include("fees.urls")),
+    path("api/", include("treasury.urls")),
+    path("api/", include("payroll.urls")),
     # OpenAPI / Swagger
-    path("schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    path("redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path(
+        "api/docs/",
+        SpectacularSwaggerView.as_view(url_name="schema"),
+        name="swagger-ui",
+    ),
+    path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    # Backwards compatibility: old /api/v1/... links redirect to /api/...
+    path(
+        "api/v1/<path:rest>",
+        RedirectView.as_view(url="/api/%(rest)s", permanent=False),
+        name="api-legacy",
+    ),
 ]
 
 if settings.DEBUG:
