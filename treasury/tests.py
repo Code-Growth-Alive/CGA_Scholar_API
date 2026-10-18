@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.test import TestCase
 
 from academic.models import Direction
@@ -14,7 +15,7 @@ from .models import CashBox, CashClosure, Transaction
 
 class TreasuryFixture(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user("cash1", password="x", role=User.Role.CASHIER_PRIMARY)
+        self.user = User.objects.create_user("cash1", password="x", role=User.Role.CASHIER)
         self.school = School.objects.create(name="L'Amitié")
         self.direction = Direction.objects.create(
             school=self.school, code=Direction.Code.PRIMARY, name="Primaire"
@@ -102,12 +103,27 @@ class BalanceTests(TreasuryFixture):
         self.assertEqual(self.box.balance("USD"), Decimal("0.00"))
 
 
+class CashierAssignmentTests(TreasuryFixture):
+    """Un caissier n'est rattaché qu'à une seule caisse, donc à une seule direction."""
+
+    def test_cashier_cannot_be_assigned_to_two_cash_boxes(self):
+        other_direction = Direction.objects.create(
+            school=self.school, code=Direction.Code.SECONDARY, name="Secondaire"
+        )
+        with self.assertRaises(IntegrityError):
+            CashBox.objects.create(
+                school=self.school, created_by=self.user,
+                code="S", label="Caisse secondaire",
+                direction=other_direction, cashier=self.user,
+            )
+
+
 class DirectionScopeTests(TestCase):
     """Les opérations de caisse sont limitées à la direction de la caisse."""
 
     def setUp(self):
         self.user = User.objects.create_user(
-            "cash1", password="x", role=User.Role.CASHIER_PRIMARY
+            "cash1", password="x", role=User.Role.CASHIER
         )
         self.school = School.objects.create(name="L'Amitié")
         self.primary = Direction.objects.create(

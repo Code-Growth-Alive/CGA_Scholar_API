@@ -16,8 +16,8 @@ class CashBox(SchoolScopedModel):
     direction = models.ForeignKey(
         "academic.Direction", on_delete=models.CASCADE, related_name="cash_boxes"
     )
-    cashier = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="cash_boxes"
+    cashier = models.OneToOneField(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="cash_box"
     )
     is_active = models.BooleanField(default=True)
 

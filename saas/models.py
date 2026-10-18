@@ -35,8 +35,7 @@ class User(AbstractUser):
         PROMOTER = "promoter", "Promoteur"
         DIRECTOR = "director", "Directeur"
         SUPERVISOR = "supervisor", "Superviseur"
-        CASHIER_PRIMARY = "cashier_primary", "Caissier (primaire)"
-        CASHIER_SECONDARY = "cashier_secondary", "Caissier (secondaire)"
+        CASHIER = "cashier", "Caissier"
         ACCOUNTANT = "accountant", "Comptable"
         CGA_ADMIN = "cga_admin", "Administrateur CGA"
 
