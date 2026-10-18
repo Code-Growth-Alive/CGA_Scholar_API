@@ -1,54 +1,54 @@
-# CGA Scholar: Backend Specification, Version 1
+# CGA Scholar: Spécification backend, version 1
 
-Scope: **backend only** (REST API + business rules + PDF/Excel generation). Frontend is specified separately and consumes the OpenAPI contract defined here.
+Portée: **backend uniquement** (API REST + règles métier + génération PDF/Excel). Le frontend est spécifié séparément et consomme le contrat OpenAPI défini ici.
 
-Sources merged: `specs.md` (product vision) and the *Cahier des charges CGA Scholar* (contract with Complexe Scolaire l'Amitié). Where they conflict, the decision taken is stated in section 12.
-
----
-
-## 1. Vision and scope
-
-### 1.1 Product vision
-A multi-tenant (SaaS) school management ERP. Version 1 delivers three pillars; later versions add modules, and a **feature-based subscription system** is the long-term billing model. V1 prepares for it (section 5.3) but does not bill anyone.
-
-### 1.2 The three pillars of V1
-
-1. **Financial management**
-   - Student payments (tuition and other fees), installments, partial payments
-   - Other income, expenses (outcomes), bank deposits
-   - Staff salaries, salary advances, payslips
-   - Tracking of each student's payment status (solvency) with filters
-2. **Lists and assignments**
-   - Generation of student lists per class, teacher and staff lists, and their assignments (teacher ↔ class/subject)
-3. **Attendance tracking and direct evaluation**
-   - Daily teacher attendance per section, with reports and statistics available directly through API views and filters
-
-### 1.3 Out of scope for V1
-Student grades and report cards, timetables, stock, pedagogical management, student attendance (tables may exist but are inactive), online payments, subscription billing/invoicing, frontend, offline sync logic (the API only needs to be idempotent and accept batched attendance lines).
+Sources fusionnées: `specs.md` (vision produit) et le *Cahier des charges CGA Scholar* (contrat avec Complexe Scolaire l'Amitié). En cas de conflit, la décision retenue est indiquée en section 12.
 
 ---
 
-## 2. Technology stack
+## 1. Vision et périmètre
 
-| Layer | Choice |
+### 1.1 Vision produit
+Un ERP de gestion scolaire multi-locataire (SaaS). La version 1 livre trois piliers; les versions suivantes ajoutent des modules, et un **système d'abonnement par fonctionnalité** est le modèle de facturation à long terme. V1 le prépare (section 5.3) mais ne facture personne.
+
+### 1.2 Les trois piliers de V1
+
+1. **Gestion financière**
+   - Paiements des élèves (frais de scolarité et autres rubriques), échéances, paiements partiels
+   - Autres recettes, dépenses (sorties), versements bancaires
+   - Salaires du personnel, avances sur salaire, fiches de paie
+   - Suivi du statut de paiement de chaque élève (solvabilité) avec filtres
+2. **Listes et affectations**
+   - Génération des listes d'élèves par classe, listes d'enseignants et de personnel, et leurs affectations (enseignant ↔ classe/matière)
+3. **Suivi de présence et évaluation directe**
+   - Présence quotidienne des enseignants par section, avec rapports et statistiques disponibles directement via les vues API et les filtres
+
+### 1.3 Hors périmètre de V1
+Notes des élèves et bulletins, emplois du temps, stocks, gestion pédagogique, présences des élèves (les tables peuvent exister mais sont inactives), paiements en ligne, facturation/émission de factures d'abonnement, frontend, logique de synchronisation hors ligne (l'API doit seulement être idempotente et accepter les lignes de présence regroupées).
+
+---
+
+## 2. Pile technologique
+
+| Couche | Choix |
 |---|---|
-| Language / framework | Python 3.12, Django 5.x, Django REST Framework |
-| API docs | `drf-spectacular` (OpenAPI 3 + Swagger UI), published from sprint 1 |
-| Database | **MySQL 8** (production target), SQLite for local development and fast tests only |
-| Auth | JWT (`djangorestframework-simplejwt`: short access + refresh with rotation/blacklist), Argon2 password hashing |
-| PDF | WeasyPrint (HTML/CSS → PDF) so rendering is identical on any machine |
-| Excel | `openpyxl` (import and export) |
-| QR code | `qrcode` (receipt verification, low priority) |
-| Background jobs | Celery + Redis, or cron + management commands for V1 (backups, exports) |
-| Filtering | `django-filter` |
+| Langage / framework | Python 3.12, Django 5.x, Django REST Framework |
+| Doc API | `drf-spectacular` (OpenAPI 3 + Swagger UI), publié dès le sprint 1 |
+| Base de données | **MySQL 8** (cible de production), SQLite pour le développement local et les tests rapides uniquement |
+| Auth | JWT (`djangorestframework-simplejwt`: access court + refresh avec rotation/blacklist), hachage de mot de passe Argon2 |
+| PDF | WeasyPrint (HTML/CSS → PDF) afin que le rendu soit identique sur toute machine |
+| Excel | `openpyxl` (import et export) |
+| Code QR | `qrcode` (vérification des reçus, priorité faible) |
+| Tâches d'arrière-plan | Celery + Redis, ou cron + commandes de gestion pour V1 (sauvegardes, exports) |
+| Filtrage | `django-filter` |
 | Tests | `pytest-django`, `factory_boy` |
-| Deployment | Docker, HTTPS, daily encrypted backup with off-server copy |
+| Déploiement | Docker, HTTPS, sauvegarde quotidienne chiffrée avec copie hors serveur |
 
-SQLite caveat: row locking (`select_for_update`) is a no-op on SQLite, so concurrency tests (receipt numbering) must run against MySQL in CI. See section 12.
+Avertissement SQLite: le verrouillage des lignes (`select_for_update`) est sans effet sur SQLite, les tests de concurrence (numérotation des reçus) doivent donc s'exécuter contre MySQL en CI. Voir section 12.
 
 ---
 
-## 3. Project structure (Django apps)
+## 3. Structure du projet (applications Django)
 
 ```
 config/            settings (base, dev, prod), urls, wsgi
@@ -66,313 +66,313 @@ apps/
   reports/         dashboard and aggregated report views
 ```
 
-Business rules live in `services.py` modules (not in views or serializers). Views only validate, call services, and serialize.
+Les règles métier vivent dans les modules `services.py` (pas dans les vues ni les sérialiseurs). Les vues valident seulement, appellent les services et sérialisent.
 
 ---
 
-## 4. Roles and permissions
+## 4. Rôles et permissions
 
-| Role | Attendance | Fees and cash | Payroll | Reports / dashboard |
+| Rôle | Présence | Frais et caisse | Paie | Rapports / tableau de bord |
 |---|---|---|---|---|
-| Promoter (Promoteur) | Read | Read, all boxes; approve outflows | Read; approve | Full |
-| Director (Directeur) | Read; unlock sessions | Read, all boxes; approve discounts, cancellations, outflows; set exchange rates and fee scales | Manage, approve | Full |
-| Supervisor (Proviseur) | Create session, mark, validate | Student import and records | None | Attendance reports |
-| Cashier, primary | None | Own box only (primary): payments, income, outflows, closure | None | Own box balance |
-| Cashier, secondary | None | Own box only (secondary) | None | Own box balance |
-| Accountant (optional, V1.1) | None | Read all | Prepare payslips | Financial reports |
-| CGA admin | Config, support | Config, support, **no financial entry** | Config only | Audit log |
+| Promoteur (Promoteur) | Lecture | Lecture, toutes les caisses; approuver les sorties | Lecture; approuver | Complet |
+| Directeur (Directeur) | Lecture; déverrouiller les sessions | Lecture, toutes les caisses; approuver les remises, les annulations, les sorties; fixer les taux de change et les barèmes de frais | Gérer, approuver | Complet |
+| Proviseur (Proviseur) | Créer session, pointer, valider | Import et dossiers des élèves | Aucun | Rapports de présence |
+| Caissier, primaire | Aucun | Propriété seulement (primaire): paiements, recettes, sorties, clôture | Aucun | Solde de la propre caisse |
+| Caissier, secondaire | Aucun | Propriété seulement (secondaire) | Aucun | Solde de la propre caisse |
+| Comptable (facultatif, V1.1) | Aucun | Lecture de tout | Préparer les fiches de paie | Rapports financiers |
+| Admin CGA | Config, support | Config, support, **aucune écriture financière** | Config seulement | Journal d'audit |
 
-Rules:
-- Permissions are enforced server-side on every route; the matrix above is covered by automated tests.
-- A cashier is bound to exactly one cash box; every financial query is filtered by that box server-side. A primary cashier requesting the secondary box gets **403**.
-- Teacher self-service login is **not** in V1 (see section 12, question 1).
+Règles:
+- Les permissions sont appliquées côté serveur sur chaque route; la matrice ci-dessus est couverte par des tests automatisés.
+- Un caissier est lié à exactement une caisse; chaque requête financière est filtrée par cette caisse côté serveur. Un caissier primaire demandant la caisse secondaire reçoit **403**.
+- L'authentification en libre-service de l'enseignant **n'est pas** dans V1 (voir section 12, question 1).
 
 ---
 
-## 5. Data model
+## 5. Modèle de données
 
-All tables carry: `id`, `school_id` (tenant), `created_at`, `created_by`, `updated_at`. Every queryset is filtered by the authenticated user's school through a shared base manager and viewset mixin.
+Toutes les tables portent: `id`, `school_id` (locataire), `created_at`, `created_by`, `updated_at`. Chaque queryset est filtrée par l'école de l'utilisateur authentifié via un manager de base partagé et un mixin de viewset.
 
-### 5.1 Core and academic structure
+### 5.1 Noyau et structure académique
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
-| `school` | legal_name, logo, address, phone, approval_number, active_currencies | Print header |
+| `school` | legal_name, logo, address, phone, approval_number, active_currencies | En-tête d'impression |
 | `user` | username, password_hash, role, cash_box_id (nullable), is_active, failed_attempts, locked_until | |
-| `school_year` | label, start, end, is_active | Only one active per school |
-| `section` | code (KINDERGARTEN, PRIMARY, SECONDARY), label | Links classes and cash box |
-| `school_class` | section_id, level, option, label | e.g. "3e Commerciale et gestion" |
-| `calendar_day` | date, type (HOLIDAY, VACATION), label | Non-working days |
+| `school_year` | label, start, end, is_active | Une seule active par école |
+| `section` | code (KINDERGARTEN, PRIMARY, SECONDARY), label | Lie les classes et la caisse |
+| `school_class` | section_id, level, option, label | ex. "3e Commerciale et gestion" |
+| `calendar_day` | date, type (HOLIDAY, VACATION), label | Jours non ouvrés |
 
-### 5.2 People
+### 5.2 Personnes
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
-| `staff` | last_name, middle_name, first_name, sex, phone, employee_number, staff_type (TEACHER, ADMIN, SUPPORT), section_id (nullable = both), hire_date, is_active, photo | Teachers are staff with type TEACHER |
-| `assignment` | staff_id, class_id, subject (nullable), school_year_id | Unique per (staff, class, subject, year) |
-| `student` | student_number, last_name, middle_name, first_name, sex, birth_date, class_id, guardian_name, guardian_phone, is_active | Never deleted if payments exist |
-| `student_class_history` | student_id, class_id, school_year_id | Transfers and year-to-year tracking |
+| `staff` | last_name, middle_name, first_name, sex, phone, employee_number, staff_type (TEACHER, ADMIN, SUPPORT), section_id (nullable = les deux), hire_date, is_active, photo | Les enseignants sont du personnel de type TEACHER |
+| `assignment` | staff_id, class_id, subject (nullable), school_year_id | Unique par (staff, class, subject, year) |
+| `student` | student_number, last_name, middle_name, first_name, sex, birth_date, class_id, guardian_name, guardian_phone, is_active | Jamais supprimé si des paiements existent |
+| `student_class_history` | student_id, class_id, school_year_id | Transferts et suivi d'année en année |
 
-### 5.3 SaaS and subscription groundwork
+### 5.3 Socle SaaS et abonnement
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
 | `feature` | code (ATTENDANCE, FEES, TREASURY, PAYROLL, ...), label | |
-| `plan` | code, label | Set of features |
+| `plan` | code, label | Ensemble de fonctionnalités |
 | `school_subscription` | school_id, plan_id, starts_on, ends_on, extra_features | |
 
-A `HasFeature("PAYROLL")` permission class gates module routes. V1 seeds one plan with all three pillars enabled; no billing logic.
+Une classe de permission `HasFeature("PAYROLL")` contrôle les routes du module. V1 pré-remplit un plan avec les trois piliers activés; aucune logique de facturation.
 
-### 5.4 Attendance
+### 5.4 Présence
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
 | `attendance_session` | section_id, date, status (OPEN, VALIDATED), opened_by, validated_at | Unique (section, date) |
 | `attendance_line` | session_id, staff_id, status (PRESENT, ABSENT, LATE), arrival_time, reason | |
-| `attendance_correction` | line_id, old_status, new_status, reason, corrected_by | Post-validation corrections only |
+| `attendance_correction` | line_id, old_status, new_status, reason, corrected_by | Corrections post-validation uniquement |
 
-### 5.5 Fees
+### 5.5 Frais
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
-| `fee_item` | label, section_id, is_active | Tuition, registration, operating fees |
+| `fee_item` | label, section_id, is_active | Scolarité, inscription, frais de fonctionnement |
 | `fee_scale` | fee_item_id, class_id, school_year_id, amount, currency | |
 | `installment` | fee_scale_id, rank, due_date, amount | |
-| `student_debt` | student_id, fee_item_id, school_year_id, amount_due, currency, discount_amount, discount_reason, discount_approved_by | Generated from the scale |
+| `student_debt` | student_id, fee_item_id, school_year_id, amount_due, currency, discount_amount, discount_reason, discount_approved_by | Générée à partir du barème |
 
-### 5.6 Treasury
+### 5.6 Trésorerie
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
-| `cash_box` | code, section_id, label | Exactly 2 for the pilot school |
+| `cash_box` | code, section_id, label | Exactement 2 pour l'école pilote |
 | `transaction` | cash_box_id, type, number, date, amount (DECIMAL 14,2), currency, exchange_rate, method, reference, reason, counterparty, student_id, fee_item_id, category_id, payroll_ref (nullable), status, reversal_of_id, idempotency_key, approved_by | **Append-only** |
-| `expense_category` | label, section_id | Includes SALARY, ADVANCE, BANK_FEES, etc. |
-| `attachment` | transaction_id, file | Receipt photo/PDF |
-| `cash_closure` | cash_box_id, date, theoretical_balance, counted_balance, gap, per currency | |
+| `expense_category` | label, section_id | Comprend SALARY, ADVANCE, BANK_FEES, etc. |
+| `attachment` | transaction_id, file | Photo/PDF du reçu |
+| `cash_closure` | cash_box_id, date, theoretical_balance, counted_balance, gap, par devise | |
 | `exchange_rate` | date, source_currency, target_currency, rate, set_by | |
 
-Transaction types: `STUDENT_PAYMENT`, `OTHER_INCOME`, `EXPENSE`, `BANK_DEPOSIT`, `SALARY_PAYMENT`, `SALARY_ADVANCE`.
-Statuses: `PENDING_APPROVAL`, `POSTED`, `REVERSED`, `REJECTED`.
-Payment methods: `CASH` (priority), `BANK`, `MOBILE_MONEY` (reference mandatory for the last two).
+Types de transaction: `STUDENT_PAYMENT`, `OTHER_INCOME`, `EXPENSE`, `BANK_DEPOSIT`, `SALARY_PAYMENT`, `SALARY_ADVANCE`.
+Statuts: `PENDING_APPROVAL`, `POSTED`, `REVERSED`, `REJECTED`.
+Modes de paiement: `CASH` (prioritaire), `BANK`, `MOBILE_MONEY` (référence obligatoire pour les deux derniers).
 
-### 5.7 Payroll
+### 5.7 Paie
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
-| `salary_contract` | staff_id, base_amount, currency, start_date, end_date | One active per staff |
-| `salary_advance` | staff_id, amount, currency, date, transaction_id, recovery_plan (installments or full next payslip), remaining | Linked to a cash outflow |
+| `salary_contract` | staff_id, base_amount, currency, start_date, end_date | Un actif par membre du personnel |
+| `salary_advance` | staff_id, amount, currency, date, transaction_id, recovery_plan (échéances ou fiche de paie suivante entière), remaining | Lié à une sortie de caisse |
 | `advance_recovery` | advance_id, payslip_id, amount | |
-| `payslip` | staff_id, period (YYYY-MM), gross, deductions, advance_recovered, net, currency, status (DRAFT, APPROVED, PAID), number, transaction_id | Immutable once APPROVED |
-| `payslip_line` | payslip_id, label, type (EARNING, DEDUCTION), amount | Allowances, bonuses, deductions |
+| `payslip` | staff_id, period (YYYY-MM), gross, deductions, advance_recovered, net, currency, status (DRAFT, APPROVED, PAID), number, transaction_id | Immuable une fois APPROVED |
+| `payslip_line` | payslip_id, label, type (EARNING, DEDUCTION), amount | Indemnités, primes, retenues |
 
-### 5.8 Cross-cutting
+### 5.8 Transversal
 
-| Entity | Key fields | Notes |
+| Entité | Champs clés | Notes |
 |---|---|---|
-| `printed_piece` | transaction_id or payslip_id, type, print_count, last_printed_at | Duplicata tracking |
-| `audit_log` | user, action, entity, entity_id, before, after, ip, timestamp | Never editable or deletable |
-| `sequence_counter` | cash_box_id or scope, year, last_value | Gap-free numbering |
+| `printed_piece` | transaction_id or payslip_id, type, print_count, last_printed_at | Suivi des duplicatas |
+| `audit_log` | user, action, entity, entity_id, before, after, ip, timestamp | Jamais modifiable ni supprimable |
+| `sequence_counter` | cash_box_id or scope, year, last_value | Numérotation sans trou |
 
 ---
 
-## 6. Business rules
+## 6. Règles métier
 
-### 6.1 Money
-- All amounts are `DecimalField(14, 2)`. Never floats.
-- USD and CDF are stored and totalled **separately**; they are only combined with an explicit exchange rate.
-- A fee scale has a reference currency. A payment keeps its own currency and the exchange rate used (entered by the Director for the day), stored on the transaction.
-- Remaining balance can never go negative: an overpayment is rejected, or allocated to the next fee item (school setting `OVERPAYMENT_POLICY`).
+### 6.1 Argent
+- Tous les montants sont en `DecimalField(14, 2)`. Jamais de flottants.
+- USD et CDF sont stockés et totalisés **séparément**; ils ne sont combinés qu'avec un taux de change explicite.
+- Un barème de frais a une devise de référence. Un paiement conserve sa propre devise et le taux de change utilisé (saisi par le Directeur pour la journée), stocké sur la transaction.
+- Le solde restant ne peut jamais passer en négatif: un trop-perçu est rejeté, ou affecté à la rubrique de frais suivante (réglage d'école `OVERPAYMENT_POLICY`).
 
-### 6.2 Fees and solvency
-- On opening a school year, `POST /school-years/{id}/generate-debts` creates one `student_debt` per student per fee item from the scale. It is idempotent (never duplicates).
-- Discounts and exemptions require a reason and Director approval.
-- Solvency status per student (computed, filterable, and also per fee item):
-  - `PAID` (remaining = 0)
-  - `PARTIAL` (0 < paid < due)
-  - `UNPAID` (paid = 0)
-  - `OVERDUE` flag when an installment due date has passed with an unpaid portion
-- A cashier only sees and charges students of their own section.
-- Payment cancellation is by **reversal** (counter-entry linked to the original): reason + Director approval; the receipt is marked CANCELLED. No physical deletion.
+### 6.2 Frais et solvabilité
+- À l'ouverture d'une année scolaire, `POST /school-years/{id}/generate-debts` crée un `student_debt` par élève et par rubrique de frais à partir du barème. C'est idempotent (ne duplique jamais).
+- Les remises et exonérations exigent un motif et l'approbation du Directeur.
+- Statut de solvabilité par élève (calculé, filtrable, et aussi par rubrique de frais):
+  - `PAID` (restant = 0)
+  - `PARTIAL` (0 < payé < dû)
+  - `UNPAID` (payé = 0)
+  - Drapeau `OVERDUE` lorsqu'une échéance est arrivée à échéance avec une portion impayée
+- Un caissier ne voit et ne encaisse que les élèves de sa propre section.
+- L'annulation d'un paiement se fait par **contre-passation** (contre-écriture liée à l'original): motif + approbation du Directeur; le reçu est marqué CANCELLED. Aucune suppression physique.
 
-### 6.3 Treasury
-- Each cash box has its own numbering and its own balances per currency. Format: `REC-P-2026-000123` (receipt), `BIN-` (income voucher), `BOUT-` (outflow voucher), `PAY-` (payslip), with section letter and year.
-- Numbers are allocated **inside the same DB transaction** as the operation, using a locked counter row (`select_for_update`). No gap, no duplicate under concurrent requests.
-- No operation can be posted on the other section's box.
-- An outflow cannot exceed the available balance of that box in that currency.
-- Outflows above a configurable threshold stay `PENDING_APPROVAL` until the Director or Promoter approves.
-- Posted transactions are immutable. A reprint is allowed for authorized roles and is stamped DUPLICATA and logged.
-- Daily closure (recommended): cashier enters the physical count, system computes the gap vs. theoretical balance.
-- Payment endpoints accept an `Idempotency-Key` header: a retry or double click returns the original result instead of creating a second receipt.
+### 6.3 Trésorerie
+- Chaque caisse a sa propre numérotation et ses propres soldes par devise. Format: `REC-P-2026-000123` (reçu), `BIN-` (bon de recette), `BOUT-` (bon de sortie), `PAY-` (fiche de paie), avec la lettre de section et l'année.
+- Les numéros sont attribués **à l'intérieur de la même transaction DB** que l'opération, via une ligne de compteur verrouillée (`select_for_update`). Aucun trou, aucun doublon sous requêtes concurrentes.
+- Aucune opération ne peut être passée sur la caisse de l'autre section.
+- Une sortie ne peut dépasser le solde disponible de cette caisse dans cette devise.
+- Les sorties au-dessus d'un seuil configurable restent `PENDING_APPROVAL` jusqu'à ce que le Directeur ou le Promoteur approuve.
+- Les transactions passées sont immuables. Une réimpression est permise pour les rôles autorisés et est estampillée DUPLICATA et journalisée.
+- Clôture quotidienne (recommandée): le caissier saisit le comptage physique, le système calcule l'écart par rapport au solde théorique.
+- Les points d'entrée de paiement acceptent un en-tête `Idempotency-Key`: une nouvelle tentative ou un double clic renvoie le résultat d'origine au lieu de créer un second reçu.
 
-### 6.4 Payroll
-- A payslip is generated per staff member per month from the active salary contract plus manual lines (bonuses, deductions).
-- **Salary advance**: recorded as a cash outflow (type `SALARY_ADVANCE`), approved per the threshold rule, and creates a `salary_advance` with a remaining balance.
-- When the payslip is generated, outstanding advances are recovered according to the recovery plan: `advance_recovered` is a deduction, never exceeds net pay, and the unrecovered remainder carries to the next month.
-- Net pay = gross − deductions − advance recovered.
-- Payslip workflow: `DRAFT` → `APPROVED` (Director) → `PAID` (creates a `SALARY_PAYMENT` transaction on the correct cash box). Approved payslips are immutable; corrections go through a reversal.
-- Salary and payslip data is readable only by Director, Promoter, and the staff member's own record (future). Cashiers can post the payment but cannot read the salary grid.
+### 6.4 Paie
+- Une fiche de paie est générée par membre du personnel et par mois à partir du contrat de salaire actif plus les lignes manuelles (primes, retenues).
+- **Avance sur salaire**: enregistrée comme sortie de caisse (type `SALARY_ADVANCE`), approuvée selon la règle de seuil, et crée un `salary_advance` avec un solde restant.
+- Lorsque la fiche de paie est générée, les avances en cours sont récupérées selon le plan de récupération: `advance_recovered` est une retenue, ne dépasse jamais le net, et le reliquat non récupéré est reporté au mois suivant.
+- Net = brut − retenues − avance récupérée.
+- Cycle de la fiche de paie: `DRAFT` → `APPROVED` (Directeur) → `PAID` (crée une transaction `SALARY_PAYMENT` sur la bonne caisse). Les fiches de paie approuvées sont immuables; les corrections passent par une contre-passation.
+- Les données de salaire et de fiche de paie ne sont lisibles que par le Directeur, le Promoteur, et le propre dossier du membre du personnel (futur). Les caissiers peuvent passer le paiement mais ne peuvent pas lire la grille salariale.
 
-### 6.5 Attendance
-- One session per section per day, created in one call, date defaults to today. No session on holidays/vacations unless an override flag is given.
-- On creation, lines are generated for all **active** staff of type TEACHER in that section (a teacher assigned to both sections appears in both).
-- Bulk endpoint "mark all present", then per-line corrections. Late requires `arrival_time`; absent may have a reason (illness, permission, other).
-- Validating locks the session. After that, only a Director can unlock or correct, with a reason, and every change is logged in `attendance_correction` and the audit log. A Supervisor cannot delete a validated session.
-- Attendance rate = (days present + days late) ÷ session days in the period. Late days are also reported separately.
-- Inactive staff do not appear in new sessions but remain in history.
-- The lines endpoint accepts batched, idempotent updates so a client can replay locally stored ticks after a network drop.
+### 6.5 Présence
+- Une session par section par jour, créée en un seul appel, date par défaut aujourd'hui. Pas de session les jours fériés/vacances sauf si un indicateur de contournement est donné.
+- À la création, les lignes sont générées pour tout le personnel **actif** de type TEACHER de cette section (un enseignant affecté aux deux sections apparaît dans les deux).
+- Point d'entrée groupé « pointer tous présents », puis corrections ligne par ligne. Le retard exige `arrival_time`; l'absence peut avoir un motif (maladie, permission, autre).
+- La validation verrouille la session. Ensuite, seul un Directeur peut déverrouiller ou corriger, avec un motif, et chaque changement est journalisé dans `attendance_correction` et le journal d'audit. Un Proviseur ne peut pas supprimer une session validée.
+- Taux de présence = (jours présents + jours en retard) ÷ jours de session de la période. Les jours de retard sont aussi rapportés séparément.
+- Le personnel inactif n'apparaît pas dans les nouvelles sessions mais reste dans l'historique.
+- Le point d'entrée des lignes accepte des mises à jour groupées et idempotentes afin qu'un client puisse rejouer les pointages stockés localement après une coupure réseau.
 
-### 6.6 Lists and assignments
-- Student list per class (and per section/year), staff list (by type, section, status), and assignment list (teacher ↔ classes/subjects, per class or per teacher).
-- Every list: filterable and searchable via API, exportable to **PDF** and **Excel**.
-- Student import from the Excel template: validated as a whole, **all-or-nothing** (no silent partial import), with a line-by-line error report. Target: 500 students in under 30 seconds.
+### 6.6 Listes et affectations
+- Liste d'élèves par classe (et par section/année), liste du personnel (par type, section, statut), et liste des affectations (enseignant ↔ classes/matières, par classe ou par enseignant).
+- Chaque liste: filtrable et cherchable via l'API, exportable en **PDF** et **Excel**.
+- Import d'élèves depuis le modèle Excel: validé dans son ensemble, **tout ou rien** (pas d'import partiel silencieux), avec un rapport d'erreur ligne par ligne. Cible: 500 élèves en moins de 30 secondes.
 
 ---
 
 ## 7. API (`/api`)
 
-Conventions: JSON UTF-8, ISO 8601 dates, pagination with `page` and `page_size`, errors as `{code, message, fields}`, OpenAPI at `/api/docs`. All list endpoints support `django-filter` filters, `search`, and `ordering`.
+Conventions: JSON UTF-8, dates ISO 8601, pagination avec `page` et `page_size`, erreurs sous la forme `{code, message, fields}`, OpenAPI à `/api/docs`. Tous les points d'entrée de liste prennent en charge les filtres `django-filter`, `search` et `ordering`.
 
-### Auth and users
+### Auth et utilisateurs
 `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`
 `CRUD /users`, `POST /users/{id}/reset-password` (admin)
 
-### Settings
-`/school`, `/school-years`, `/sections`, `/classes`, `/calendar`, `/exchange-rates`, `/expense-categories`, `/settings` (thresholds, overpayment policy)
+### Paramètres
+`/school`, `/school-years`, `/sections`, `/classes`, `/calendar`, `/exchange-rates`, `/expense-categories`, `/settings` (seuils, politique de trop-perçu)
 
-### People
+### Personnes
 `CRUD /staff`, `CRUD /staff/{id}/assignments`, `GET /assignments?class=&teacher=&year=`
 `CRUD /students`, `POST /students/import`, `GET /students/import-template`
 `GET /lists/students?class=&section=&year=` (+ `.pdf`, `.xlsx`)
 `GET /lists/staff?type=&section=&active=` (+ `.pdf`, `.xlsx`)
 
-### Attendance
+### Présence
 `POST /attendance/sessions`, `GET /attendance/sessions/{id}`
-`PUT /attendance/sessions/{id}/lines` (batch), `POST /attendance/sessions/{id}/mark-all-present`
-`POST /attendance/sessions/{id}/validate`, `POST /attendance/sessions/{id}/unlock` (Director)
+`PUT /attendance/sessions/{id}/lines` (groupé), `POST /attendance/sessions/{id}/mark-all-present`
+`POST /attendance/sessions/{id}/validate`, `POST /attendance/sessions/{id}/unlock` (Directeur)
 `GET /reports/attendance?staff=&class=&section=&from=&to=&group_by=week|month|year`
 
-### Fees
+### Frais
 `CRUD /fee-items`, `CRUD /fee-scales`, `POST /school-years/{id}/generate-debts`
-`POST /debts/{id}/discount` (+ approval)
+`POST /debts/{id}/discount` (+ approbation)
 `GET /students/{id}/situation`
 `GET /reports/solvency?class=&status=&fee_item=&from=&to=`, `GET /reports/unpaid` (+ `.pdf`)
 
-### Treasury
-`POST /cash-boxes/{id}/transactions` (header `Idempotency-Key`)
+### Trésorerie
+`POST /cash-boxes/{id}/transactions` (en-tête `Idempotency-Key`)
 `GET /cash-boxes/{id}/journal?from=&to=&type=&currency=`
 `POST /transactions/{id}/approve`, `POST /transactions/{id}/reverse`
 `POST /cash-boxes/{id}/closure`
 `GET /cash-boxes/{id}/balance-sheet?period=`, `GET /reports/balance-sheet/consolidated` (direction)
 
-### Payroll
+### Paie
 `CRUD /salary-contracts`
 `POST /salary-advances`, `GET /salary-advances?staff=&status=`
 `POST /payslips/generate?period=YYYY-MM`, `GET /payslips?staff=&period=&status=`
 `POST /payslips/{id}/approve`, `POST /payslips/{id}/pay`
 
-### Documents (PDF, server-generated)
-`GET /transactions/{id}/receipt.pdf`, `/voucher.pdf`, `GET /payslips/{id}/payslip.pdf`, `GET /reports/{type}.pdf` (reprints stamped DUPLICATA)
+### Documents (PDF, générés côté serveur)
+`GET /transactions/{id}/receipt.pdf`, `/voucher.pdf`, `GET /payslips/{id}/payslip.pdf`, `GET /reports/{type}.pdf` (réimpressions estampillées DUPLICATA)
 
-### Dashboard and audit
-`GET /dashboard?section=&period=` (billing, collection rate, solvency counts per class, cash balances per currency, attendance rate, most absent staff)
-`GET /audit` (admin, promoter)
+### Tableau de bord et audit
+`GET /dashboard?section=&period=` (facturation, taux de recouvrement, décomptes de solvabilité par classe, soldes de caisse par devise, taux de présence, personnel le plus absent)
+`GET /audit` (admin, promoteur)
 
 ---
 
-## 8. Printed documents (server-side PDF)
+## 8. Documents imprimés (PDF côté serveur)
 
-| Document | Format | Essential content |
+| Document | Format | Contenu essentiel |
 |---|---|---|
-| Payment receipt | A5 (80 mm ticket optional) | Header and logo, number, date, student and class, reason, amount in digits **and French words**, remaining balance, cashier, stamp/signature area, QR (optional) |
-| Income voucher | A5 | Number, date, payer, reason, amount (digits and words), cash box, signature |
-| Outflow voucher | A5 | Number, date, beneficiary, reason, amount, cash box, signatures of cashier, beneficiary, approver |
-| Payslip | A5/A4 | Employee, period, earnings, deductions, advance recovered, net (digits and words), signatures |
-| Daily attendance sheet | A4 | Section, date, teachers with status, supervisor signature |
-| Periodic attendance report | A4 | Period, per-teacher present/absent/late/rate |
-| Solvency / unpaid list | A4 | Per class: due, paid, remaining, status, totals |
-| Cash journal and balance sheet | A4 | Period, operations, opening/closing balances per currency |
-| Student, staff, and assignment lists | A4 | Filtered list |
+| Reçu de paiement | A5 (ticket 80 mm facultatif) | En-tête et logo, numéro, date, élève et classe, motif, montant en chiffres **et en mots français**, solde restant, caissier, zone cachet/signature, QR (facultatif) |
+| Bon de recette | A5 | Numéro, date, payeur, motif, montant (chiffres et mots), caisse, signature |
+| Bon de sortie | A5 | Numéro, date, bénéficiaire, motif, montant, caisse, signatures du caissier, du bénéficiaire, de l'approbateur |
+| Fiche de paie | A5/A4 | Employé, période, gains, retenues, avance récupérée, net (chiffres et mots), signatures |
+| Feuille de présence quotidienne | A4 | Section, date, enseignants avec statut, signature du proviseur |
+| Rapport de présence périodique | A4 | Période, par enseignant: présent/absent/retard/taux |
+| Liste de solvabilité / impayés | A4 | Par classe: dû, payé, restant, statut, totaux |
+| Journal de caisse et bilan | A4 | Période, opérations, soldes d'ouverture/clôture par devise |
+| Listes d'élèves, de personnel et d'affectations | A4 | Liste filtrée |
 
-Requirements:
-- Configurable header per school; "DUPLICATA" on reprints; "ANNULÉ" on reversed pieces.
-- Amount-in-words function in French, correct for both currencies ("mille deux cent cinquante dollars américains", "cent mille francs congolais"), with mandatory unit tests (including 0, 1, 21, 71, 80, 81, 91, 100, 200, 1 000, 1 000 000 and cents).
-- Interface language and printed pieces are in French; dates DD/MM/YYYY.
-- Receipt generation under 2 seconds.
+Exigences:
+- En-tête configurable par école; "DUPLICATA" sur les réimpressions; "ANNULÉ" sur les pièces contre-passées.
+- Fonction montant en mots en français, correcte pour les deux devises ("mille deux cent cinquante dollars américains", "cent mille francs congolais"), avec des tests unitaires obligatoires (y compris 0, 1, 21, 71, 80, 81, 91, 100, 200, 1 000, 1 000 000 et les centimes).
+- La langue de l'interface et les pièces imprimées sont en français; dates JJ/MM/AAAA.
+- Génération d'un reçu en moins de 2 secondes.
 
 ---
 
-## 9. Non-functional requirements
+## 9. Exigences non fonctionnelles
 
-| Area | Requirement |
+| Domaine | Exigence |
 |---|---|
-| Authentication | Min. 8-char passwords, Argon2, lockout after 5 failures, session expiry after 30 min inactivity (short access token), admin-driven reset |
-| Authorization | Server-side checks on every route; role matrix covered by automated tests |
-| Multi-tenancy | Tenant filter enforced in a base manager; tests prove school A cannot read school B |
-| Audit | Logs for login, validation, reversal, reprint, unlock, fee scale and exchange rate changes, discounts, payroll approvals; never editable |
-| Integrity | Append-only transactions; DB transactions around numbering and balance checks; DB constraints for uniqueness (session per section/day, receipt numbers) |
-| Security | HTTPS only, no secrets in source (env variables), encrypted backups |
-| Backup | Daily automatic backup, off-server copy, restore tested before go-live then quarterly; max data loss 24 h |
-| Performance | Main list endpoints < 1 s server time; sized for 2 000 students and 100 staff per school; lightweight payloads (slow 3G clients) |
-| Availability | Target 99 % excluding school-side network/power outages |
-| Data protection | Minimum necessary personal data; legal review of DRC digital data rules |
-| Documentation | Always-current OpenAPI, installation guide, short API usage guide |
+| Authentification | Mots de passe de min. 8 caractères, Argon2, verrouillage après 5 échecs, expiration de session après 30 min d'inactivité (jeton d'accès court), réinitialisation par l'admin |
+| Autorisation | Contrôles côté serveur sur chaque route; matrice de rôles couverte par des tests automatisés |
+| Multi-locataire | Filtre de locataire appliqué dans un manager de base; les tests prouvent que l'école A ne peut pas lire l'école B |
+| Audit | Journaux pour connexion, validation, contre-passation, réimpression, déverrouillage, modifications de barème de frais et de taux de change, remises, approbations de paie; jamais modifiables |
+| Intégrité | Transactions append-only; transactions DB autour de la numérotation et des vérifications de solde; contraintes DB pour l'unicité (session par section/jour, numéros de reçu) |
+| Sécurité | HTTPS uniquement, aucun secret dans la source (variables d'env), sauvegardes chiffrées |
+| Sauvegarde | Sauvegarde automatique quotidienne, copie hors serveur, restauration testée avant la mise en production puis trimestrielle; perte de données maximale 24 h |
+| Performance | Points d'entrée de liste principaux < 1 s de temps serveur; dimensionné pour 2 000 élèves et 100 membres du personnel par école; charges utiles légères (clients 3G lents) |
+| Disponibilité | Cible 99 % hors pannes réseau/électricité côté école |
+| Protection des données | Données personnelles au strict nécessaire; examen juridique des règles sur les données numériques en RDC |
+| Documentation | OpenAPI toujours à jour, guide d'installation, court guide d'utilisation de l'API |
 
 ---
 
-## 10. Testing and acceptance criteria
+## 10. Tests et critères d'acceptation
 
-Mandatory automated tests:
-- Amount in words (both currencies, edge cases)
-- Solvency calculation and fee generation idempotency
-- Attendance rate calculation
-- Payslip net calculation and advance recovery (including carry-over)
-- Receipt numbering: **no gap and no duplicate** across 100 simultaneous payments from two cashiers (run on MySQL)
-- Permissions matrix, cash box isolation (primary cashier → 403 on secondary box), tenant isolation
-- Idempotency-Key behaviour
-- Immutability: no update or delete on posted transactions, validated sessions, approved payslips
+Tests automatisés obligatoires:
+- Montant en mots (les deux devises, cas limites)
+- Calcul de solvabilité et idempotence de la génération de dettes
+- Calcul du taux de présence
+- Calcul du net de fiche de paie et récupération d'avance (y compris le report)
+- Numérotation des reçus: **aucun trou et aucun doublon** sur 100 paiements simultanés de deux caissiers (exécuté sur MySQL)
+- Matrice des permissions, isolation des caisses (caissier primaire → 403 sur la caisse secondaire), isolation des locataires
+- Comportement d'Idempotency-Key
+- Immuabilité: aucune mise à jour ni suppression sur les transactions passées, les sessions validées, les fiches de paie approuvées
 
-Acceptance (recette):
-1. Primary cashier cannot see or modify anything in the secondary box, and vice versa.
-2. A partial payment then the balance moves a student from PARTIAL to PAID, and the receipt shows the correct amount in words for both currencies.
-3. Receipt numbering has no gap after 100 concurrent payments.
-4. A validated attendance session cannot be edited by the Supervisor; the Director's correction is logged.
-5. Import of 500 students completes in under 30 s with a readable error report.
-6. Dashboard totals match each cash box balance sheet and the collection report.
-7. A salary advance is recovered correctly across payslips, and net pay is never negative.
-8. A backup is restored successfully on a clean server.
+Recette:
+1. Le caissier primaire ne peut voir ni modifier quoi que ce soit dans la caisse secondaire, et inversement.
+2. Un paiement partiel puis le solde fait passer un élève de PARTIAL à PAID, et le reçu affiche le bon montant en mots pour les deux devises.
+3. La numérotation des reçus n'a aucun trou après 100 paiements concurrents.
+4. Une session de présence validée ne peut pas être modifiée par le Proviseur; la correction du Directeur est journalisée.
+5. L'import de 500 élèves se termine en moins de 30 s avec un rapport d'erreur lisible.
+6. Les totaux du tableau de bord correspondent au bilan de chaque caisse et au rapport de recouvrement.
+7. Une avance sur salaire est récupérée correctement sur les fiches de paie, et le net n'est jamais négatif.
+8. Une sauvegarde est restaurée avec succès sur un serveur propre.
 
 ---
 
-## 11. Backend delivery plan
+## 11. Plan de livraison du backend
 
-| Phase | Content | Deliverable |
+| Phase | Contenu | Livrable |
 |---|---|---|
-| 1 | Project setup, Docker, CI, tenancy base, auth and roles, audit log, school/year/section/class/calendar, OpenAPI | Documented API skeleton |
-| 2 | Staff, assignments, students, Excel import, lists + PDF/Excel export | Pillar 2 complete |
-| 3 | Attendance sessions, lines, validation/unlock, reports | Pillar 3 complete |
-| 4 | Fee items, scales, debts, solvency, cash boxes, transactions, numbering, receipts, reversal, closure | Student finance operational |
-| 5 | Other income, expenses, thresholds, journal, balance sheets, dashboard | Treasury complete |
-| 6 | Salary contracts, advances, payslips, salary payments, payslip PDF | Pillar 1 complete |
-| 7 | Feature-flag skeleton, hardening, load and concurrency tests, backup/restore test, docs | Release candidate |
+| 1 | Mise en place du projet, Docker, CI, socle multi-locataire, auth et rôles, journal d'audit, école/année/section/classe/calendrier, OpenAPI | Squelette d'API documenté |
+| 2 | Personnel, affectations, élèves, import Excel, listes + export PDF/Excel | Pilier 2 complet |
+| 3 | Sessions de présence, lignes, validation/déverrouillage, rapports | Pilier 3 complet |
+| 4 | Rubriques de frais, barèmes, dettes, solvabilité, caisses, transactions, numérotation, reçus, contre-passation, clôture | Finances élèves opérationnelles |
+| 5 | Autres recettes, dépenses, seuils, journal, bilans, tableau de bord | Trésorerie complète |
+| 6 | Contrats de salaire, avances, fiches de paie, paiements de salaire, fiche de paie PDF | Pilier 1 complet |
+| 7 | Squelette de feature-flags, durcissement, tests de charge et de concurrence, test de sauvegarde/restauration, docs | Candidat à la release |
 
-Cut first if time is short: QR code, daily closure, attachments, 80 mm ticket format.
+À couper en premier si le temps est court: code QR, clôture quotidienne, pièces jointes, format de ticket 80 mm.
 
 ---
 
-## 12. Decisions taken and open questions
+## 12. Décisions prises et questions ouvertes
 
-**Decisions applied in this document (change them if wrong):**
-- **Database**: the vision file says "MySQL" and "SQLite in production"; the contract says PostgreSQL. This spec uses **MySQL 8 in production**, SQLite for development only, because SQLite is unsafe for concurrent, gap-free receipt numbering. If SQLite in production is a hard constraint (e.g. single-school offline install), numbering must use a single-writer queue and the 100-concurrent-payments criterion must be re-validated.
-- **Stack**: the contract proposes Puppeteer/BullMQ (Node). Replaced by WeasyPrint and Celery/cron to stay fully Python.
-- **Payroll** is in V1 (vision file) although the contract excludes "paie". A written amendment and separate quote are required with the client.
-- **Payments** are cash-first; bank and mobile money are supported but require a reference.
+**Décisions appliquées dans ce document (à changer si elles sont erronées):**
+- **Base de données**: le fichier de vision dit « MySQL » et « SQLite en production »; le contrat dit PostgreSQL. Cette spécification utilise **MySQL 8 en production**, SQLite pour le développement uniquement, car SQLite n'est pas sûr pour une numérotation des reçus concurrente et sans trou. Si SQLite en production est une contrainte impérative (ex. installation hors ligne mono-école), la numérotation doit utiliser une file à écrivain unique et le critère des 100 paiements concurrents doit être re-validé.
+- **Pile**: le contrat propose Puppeteer/BullMQ (Node). Remplacé par WeasyPrint et Celery/cron pour rester entièrement en Python.
+- **La paie** est dans V1 (fichier de vision) alors que le contrat exclut la « paie ». Un avenant écrit et un devis séparé sont nécessaires avec le client.
+- **Les paiements** sont d'abord en espèces; la banque et le mobile money sont pris en charge mais exigent une référence.
 
-**Open questions:**
-1. Who encodes teacher attendance? The vision file says the teacher encodes it; the contract says the Supervisor does. V1 implements Supervisor entry. Teacher self-declaration (own login, validated by Supervisor) could be added in V1.1.
-2. Is the pilot school's section structure fixed at primary/secondary (2 boxes), with kindergarten billed to primary?
-3. Payroll details: fixed monthly salary only, or hourly/per-class pay for part-time teachers? Which deductions (taxes, social contributions) are required, if any?
-4. Salary advances: maximum amount (e.g. % of salary), recovery policy default?
-5. Overpayment policy: reject or allocate to the next fee item?
-6. Outflow approval threshold values per currency.
-7. Which staff may read salary data besides Director and Promoter?
-8. Legal validation of data-protection obligations in the DRC.
+**Questions ouvertes:**
+1. Qui saisit la présence des enseignants? Le fichier de vision dit que l'enseignant la saisit; le contrat dit que c'est le Proviseur. V1 implémente la saisie par le Proviseur. L'auto-déclaration de l'enseignant (propre login, validée par le Proviseur) pourrait être ajoutée en V1.1.
+2. La structure de sections de l'école pilote est-elle fixée à primaire/secondaire (2 caisses), la maternelle étant facturée au primaire?
+3. Détails de la paie: seulement un salaire mensuel fixe, ou un paiement horaire/par classe pour les enseignants à temps partiel? Quelles retenues (impôts, cotisations sociales) sont requises, le cas échéant?
+4. Avances sur salaire: montant maximal (ex. % du salaire), politique de récupération par défaut?
+5. Politique de trop-perçu: rejeter ou affecter à la rubrique de frais suivante?
+6. Valeurs des seuils d'approbation des sorties par devise.
+7. Quels membres du personnel peuvent lire les données de salaire en dehors du Directeur et du Promoteur?
+8. Validation juridique des obligations de protection des données en RDC.
