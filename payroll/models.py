@@ -8,7 +8,7 @@ from saas.models import CURRENCY_CHOICES, User
 
 
 class SalaryContract(SchoolScopedModel):
-    """Active salary contract of a staff member. One active per staff."""
+    """Contrat de salaire actif d'un membre du personnel. Un seul actif par personnel."""
 
     staff = models.ForeignKey(
         "academic.Staff", on_delete=models.CASCADE, related_name="salary_contracts"
@@ -34,11 +34,11 @@ class SalaryContract(SchoolScopedModel):
 
 
 class SalaryAdvance(SchoolScopedModel):
-    """Cash advance to a staff member, recovered from future payslips."""
+    """Avance sur salaire à un membre du personnel, récupérée sur les fiches de paie futures."""
 
     class RecoveryPlan(models.TextChoices):
-        FULL_NEXT_PAYSLIP = "FULL_NEXT_PAYSLIP", "Full from next payslip"
-        INSTALLMENTS = "INSTALLMENTS", "Installments"
+        FULL_NEXT_PAYSLIP = "FULL_NEXT_PAYSLIP", "Total sur la prochaine fiche de paie"
+        INSTALLMENTS = "INSTALLMENTS", "Échelonné"
 
     staff = models.ForeignKey(
         "academic.Staff", on_delete=models.CASCADE, related_name="salary_advances"
@@ -55,23 +55,23 @@ class SalaryAdvance(SchoolScopedModel):
     remaining = models.DecimalField(max_digits=14, decimal_places=2)
 
     def __str__(self):
-        return f"Advance {self.staff} — {self.amount} {self.currency}"
+        return f"Avance {self.staff} — {self.amount} {self.currency}"
 
     def save(self, *args, **kwargs):
         if self.amount <= 0:
-            raise ValidationError("amount must be positive.")
+            raise ValidationError("Le montant doit être positif.")
         if self.remaining is None:
             self.remaining = self.amount
         super().save(*args, **kwargs)
 
 
 class Payslip(SchoolScopedModel):
-    """Monthly payslip. Immutable once APPROVED."""
+    """Fiche de paie mensuelle. Immuable une fois approuvée."""
 
     class Status(models.TextChoices):
-        DRAFT = "DRAFT", "Draft"
-        APPROVED = "APPROVED", "Approved"
-        PAID = "PAID", "Paid"
+        DRAFT = "DRAFT", "Brouillon"
+        APPROVED = "APPROVED", "Approuvé"
+        PAID = "PAID", "Payé"
 
     staff = models.ForeignKey(
         "academic.Staff", on_delete=models.CASCADE, related_name="payslips"
@@ -103,14 +103,14 @@ class Payslip(SchoolScopedModel):
     )
 
     def __str__(self):
-        return f"Payslip {self.staff} — {self.period}"
+        return f"Fiche de paie {self.staff} — {self.period}"
 
     @property
     def is_locked(self):
         return self.status in (self.Status.APPROVED, self.Status.PAID)
 
     def compute_net(self):
-        """net = gross − deductions − advance_recovered, never negative."""
+        """net = brut − retenues − avance récupérée, jamais négatif."""
         self.net = max(
             Decimal("0.00"), self.gross - self.deductions - self.advance_recovered
         )
@@ -127,18 +127,18 @@ class Payslip(SchoolScopedModel):
                 ]
                 if changed:
                     raise ValidationError(
-                        "Approved payslips are immutable; use a reversal."
+                        "Les fiches de paie approuvées sont immuables ; utilisez une annulation."
                     )
         self.compute_net()
         super().save(*args, **kwargs)
 
 
 class PayslipLine(models.Model):
-    """Allowance, bonus or deduction line composing a payslip."""
+    """Ligne de fiche de paie (indemnité, prime ou retenue) composant une fiche de paie."""
 
     class LineType(models.TextChoices):
-        EARNING = "EARNING", "Earning"
-        DEDUCTION = "DEDUCTION", "Deduction"
+        EARNING = "EARNING", "Gain"
+        DEDUCTION = "DEDUCTION", "Retenue"
 
     payslip = models.ForeignKey(Payslip, on_delete=models.CASCADE, related_name="lines")
     label = models.CharField(max_length=100)
@@ -150,4 +150,4 @@ class PayslipLine(models.Model):
 
     def clean(self):
         if self.amount <= 0:
-            raise ValidationError("amount must be positive.")
+            raise ValidationError("Le montant doit être positif.")

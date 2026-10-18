@@ -91,5 +91,6 @@ class PayslipTests(PayrollFixture):
         p.status = Payslip.Status.APPROVED
         p.save()
         p.gross = Decimal("9999.00")
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ValidationError) as ctx:
             p.save()
+        self.assertIn("immuable", str(ctx.exception).lower())

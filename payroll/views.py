@@ -35,11 +35,11 @@ class PayslipViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-        """POST /payslips/{id}/approve/ — DRAFT -> APPROVED (Director)."""
+        """POST /payslips/{id}/approve/ — Brouillon -> Approuvé (Directeur)."""
         payslip = self.get_object()
         if payslip.status != Payslip.Status.DRAFT:
             return Response(
-                {"detail": "Only draft payslips can be approved."},
+                {"detail": "Seules les fiches de paie en brouillon peuvent être approuvées."},
                 status=status.HTTP_409_CONFLICT,
             )
         payslip.status = Payslip.Status.APPROVED
@@ -48,17 +48,17 @@ class PayslipViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def pay(self, request, pk=None):
-        """POST /payslips/{id}/pay/ — APPROVED -> PAID, posts SALARY_PAYMENT."""
+        """POST /payslips/{id}/pay/ — Approuvé -> Payé, enregistre un paiement de salaire."""
         payslip = self.get_object()
         if payslip.status != Payslip.Status.APPROVED:
             return Response(
-                {"detail": "Only approved payslips can be paid."},
+                {"detail": "Seules les fiches de paie approuvées peuvent être payées."},
                 status=status.HTTP_409_CONFLICT,
             )
         cash_box_id = request.data.get("cash_box")
         if not cash_box_id:
             return Response(
-                {"cash_box": ["A cash box is required."]},
+                {"cash_box": ["Une caisse est requise."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         from treasury.models import CashBox
@@ -76,7 +76,7 @@ class PayslipViewSet(CreatedByMixin, viewsets.ModelViewSet):
                 number=number,
                 amount=payslip.net,
                 currency=payslip.currency,
-                reason=f"Payslip {payslip.period} — {payslip.staff}",
+                reason=f"Fiche de paie {payslip.period} — {payslip.staff}",
                 payroll_ref=str(payslip.id),
                 status=Transaction.Status.POSTED,
                 posted_at=timezone.now(),
