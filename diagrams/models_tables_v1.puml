@@ -1,4 +1,5 @@
 @startuml models_tables_v1
+title CGA Scholar V1 - Database tables
 
 hide circle
 skinparam linetype ortho
@@ -10,6 +11,397 @@ skinparam entity {
   BorderColor #5F5E5A
 }
 
+' ---------- SaaS and tenancy ----------
+package "SaaS and tenancy" #F1EFE8 {
+  entity "school" as school {
+    *id : bigint <<PK>>
+    --
+    legal_name : varchar(255)
+    logo : varchar(255)
+    active_currencies : varchar(255)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "user" as user {
+    *id : bigint <<PK>>
+    --
+    username : varchar(150) <<UNIQUE>>
+    role : varchar(20)
+    cash_box_id : bigint <<FK>>
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "plan" as plan {
+    *id : bigint <<PK>>
+    --
+    code : varchar(50) <<UNIQUE>>
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "feature" as feature {
+    *id : bigint <<PK>>
+    --
+    code : varchar(50) <<UNIQUE>>
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "school_subscription" as subscription {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    plan_id : bigint <<FK>>
+    starts_on : date
+    ends_on : date
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "audit_log" as audit {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    action : varchar(50)
+    entity : varchar(100)
+    timestamp : datetime
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+}
 
+' ---------- Academic structure and people ----------
+package "Academic structure and people" #EEEDFE {
+  entity "school_year" as year {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    label : varchar(100)
+    start : date
+    end : date
+    is_active : boolean
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "section" as section {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    code : varchar(50)
+    label : varchar(100)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "school_class" as class {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    section_id : bigint <<FK>>
+    level : varchar(50)
+    option : varchar(100)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "staff" as staff {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    last_name : varchar(100)
+    staff_type : varchar(20)
+    employee_number : varchar(50)
+    is_active : boolean
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "assignment" as assignment {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
+    class_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
+    subject : varchar(100)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "student" as student {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    student_number : varchar(50)
+    last_name : varchar(100)
+    class_id : bigint <<FK>>
+    is_active : boolean
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+}
+
+' ---------- Attendance ----------
+package "Attendance" #E1F5EE {
+  entity "attendance_session" as session {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    section_id : bigint <<FK>>
+    date : date
+    status : varchar(20)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "attendance_line" as line {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    session_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
+    status : varchar(20)
+    arrival_time : time
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+}
+
+' ---------- Fees ----------
+package "Fees" #FAEEDA {
+  entity "fee_item" as fee_item {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    label : varchar(100)
+    section_id : bigint <<FK>>
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "fee_scale" as fee_scale {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    fee_item_id : bigint <<FK>>
+    class_id : bigint <<FK>>
+    amount : decimal(12,2)
+    currency : varchar(3)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "installment" as installment {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    fee_scale_id : bigint <<FK>>
+    rank : int
+    due_date : date
+    amount : decimal(12,2)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "student_debt" as debt {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    student_id : bigint <<FK>>
+    fee_item_id : bigint <<FK>>
+    amount_due : decimal(12,2)
+    discount_amount : decimal(12,2)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+}
+
+' ---------- Treasury ----------
+package "Treasury" #FAECE7 {
+  entity "cash_box" as box {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    code : varchar(50)
+    section_id : bigint <<FK>>
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "expense_category" as category {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    label : varchar(100)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "transaction" as trx {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
+    type : varchar(30)
+    number : varchar(50)
+    amount : decimal(12,2)
+    currency : varchar(3)
+    exchange_rate : decimal(12,6)
+    status : varchar(20)
+    reversal_of_id : bigint <<FK>>
+    idempotency_key : varchar(64) <<UNIQUE>>
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "cash_closure" as closure {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
+    date : date
+    counted_balance : decimal(12,2)
+    gap : decimal(12,2)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "exchange_rate" as rate {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    date : date
+    source_currency : varchar(3)
+    rate : decimal(12,6)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "printed_piece" as piece {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    transaction_id : bigint <<FK>>
+    print_count : int
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+}
+
+' ---------- Payroll ----------
+package "Payroll" #E6F1FB {
+  entity "salary_contract" as contract {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
+    base_amount : decimal(12,2)
+    currency : varchar(3)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "salary_advance" as advance {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
+    transaction_id : bigint <<FK>>
+    amount : decimal(12,2)
+    remaining : decimal(12,2)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "payslip" as payslip {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
+    transaction_id : bigint <<FK>>
+    period : varchar(7)
+    gross : decimal(12,2)
+    net : decimal(12,2)
+    status : varchar(20)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+  entity "advance_recovery" as recovery {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    advance_id : bigint <<FK>>
+    payslip_id : bigint <<FK>>
+    amount : decimal(12,2)
+    created_at : datetime
+    created_by : bigint <<FK>>
+    updated_at : datetime
+  }
+}
+
+' ---------- Relationships ----------
+school ||--o{ user : employs
+school ||--o{ year : runs
+school ||--o{ section : has
+school ||--o{ subscription : subscribes
+school ||--o{ rate : sets
+school ||--o{ audit : traces
+plan ||--o{ subscription : grants
+plan }o--o{ feature : includes
+
+section ||--o{ class : contains
+section ||--|| box : owns
+box |o--o{ user : assigned
+class ||--o{ student : enrols
+staff ||--o{ assignment : teaches
+class ||--o{ assignment : receives
+year ||--o{ assignment : scopes
+
+section ||--o{ session : holds
+session ||--o{ line : lists
+staff ||--o{ line : marked
+
+fee_item ||--o{ fee_scale : priced
+class ||--o{ fee_scale : applies
+fee_scale ||--o{ installment : split
+student ||--o{ debt : owes
+fee_item ||--o{ debt : for
+
+box ||--o{ trx : records
+student |o--o{ trx : pays
+fee_item |o--o{ trx : settles
+category |o--o{ trx : classifies
+trx |o--o| trx : reverses
+trx ||--o{ piece : printed
+box ||--o{ closure : closes
+
+staff ||--o{ contract : paid_under
+staff ||--o{ advance : requests
+staff ||--o{ payslip : receives
+advance ||--o{ recovery : recovered_by
+payslip ||--o{ recovery : deducts
+advance }o--|| trx : outflow
+payslip }o--o| trx : paid_by
+
+note bottom of trx
+  Append-only ledger.
+  Types: STUDENT_PAYMENT, OTHER_INCOME, EXPENSE,
+  BANK_DEPOSIT, SALARY_PAYMENT, SALARY_ADVANCE.
+  Corrections via reversal_of_id, never edit or delete.
+end note
+
+note bottom of school
+  Every table also carries school_id (tenant),
+  created_at, created_by, updated_at.
+end note
 
 @enduml
