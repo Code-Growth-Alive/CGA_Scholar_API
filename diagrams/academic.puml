@@ -1,0 +1,145 @@
+@startuml academic
+title CGA Scholar - Academic structure and people (MLD)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #5F5E5A
+}
+skinparam entity<<external>> {
+  BackgroundColor #F5F4F1
+  BorderColor #B5B3AE
+  FontColor #7A7975
+}
+
+' ---------- Academic structure ----------
+package "Academic structure" #EEEDFE {
+  entity "school_year" as year {
+    *id : int <<PK>>
+    --
+    label : string
+    start : date
+    end : date
+    is_active : boolean
+  }
+  entity "section" as section {
+    *id : int <<PK>>
+    --
+    code : string
+    label : string
+  }
+  entity "school_class" as class {
+    *id : int <<PK>>
+    --
+    section_id : int <<FK>>
+    level : string
+    option : string
+    label : string
+  }
+  entity "calendar_day" as calendar {
+    *id : int <<PK>>
+    --
+    date : date
+    type : string
+    label : string
+  }
+}
+
+' ---------- People ----------
+package "People" #EEEDFE {
+  entity "staff" as staff {
+    *id : int <<PK>>
+    --
+    last_name : string
+    middle_name : string
+    first_name : string
+    sex : string
+    phone : string
+    employee_number : string
+    staff_type : string
+    section_id : int <<FK>>
+    hire_date : date
+    is_active : boolean
+    photo : string
+  }
+  entity "assignment" as assignment {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    class_id : int <<FK>>
+    school_year_id : int <<FK>>
+    subject : string
+  }
+  entity "student" as student {
+    *id : int <<PK>>
+    --
+    student_number : string
+    last_name : string
+    middle_name : string
+    first_name : string
+    sex : string
+    birth_date : date
+    class_id : int <<FK>>
+    guardian_name : string
+    guardian_phone : string
+    is_active : boolean
+  }
+  entity "student_class_history" as history {
+    *id : int <<PK>>
+    --
+    student_id : int <<FK>>
+    class_id : int <<FK>>
+    school_year_id : int <<FK>>
+  }
+}
+
+' ---------- Relationships ----------
+section ||--o{ class : contains
+section |o--o{ staff : staffs
+staff ||--o{ assignment : teaches
+class ||--o{ assignment : receives
+year ||--o{ assignment : scopes
+
+class ||--o{ student : enrols
+student ||--o{ history : tracked
+class ||--o{ history : places
+year ||--o{ history : scopes
+
+note bottom of year
+  Only one school_year per tenant may be
+  active at a time (is_active).
+end note
+
+note bottom of assignment
+  Unique per (staff, class, subject, year).
+  subject is nullable (non-teaching staff).
+end note
+
+note bottom of staff
+  staff_type: TEACHER, ADMIN, SUPPORT.
+  section_id nullable = assigned to both
+  sections; inactive staff stay in history
+  but are skipped when generating sessions.
+end note
+
+note bottom of student
+  Never deleted once payments exist,
+  only deactivated (is_active = false).
+end note
+
+note bottom of calendar
+  Non-working days: type HOLIDAY or VACATION.
+  No attendance session on those dates unless
+  an override flag is given.
+end note
+
+note bottom of history
+  Transfers and year-to-year tracking of a
+  student's class per school year.
+end note
+
+@enduml

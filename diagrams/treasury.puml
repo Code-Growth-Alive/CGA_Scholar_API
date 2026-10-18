@@ -1,0 +1,158 @@
+@startuml treasury
+title CGA Scholar - Treasury (MLD)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #5F5E5A
+}
+skinparam entity<<external>> {
+  BackgroundColor #F5F4F1
+  BorderColor #B5B3AE
+  FontColor #7A7975
+}
+
+' ---------- Treasury ----------
+package "Treasury" #FAECE7 {
+  entity "cash_box" as box {
+    *id : int <<PK>>
+    --
+    code : string
+    label : string
+    section_id : int <<FK>>
+  }
+  entity "expense_category" as category {
+    *id : int <<PK>>
+    --
+    label : string
+    section_id : int <<FK>>
+  }
+  entity "transaction" as trx {
+    *id : int <<PK>>
+    --
+    cash_box_id : int <<FK>>
+    type : string
+    number : string
+    date : date
+    amount : decimal
+    currency : string
+    exchange_rate : decimal
+    method : string
+    reference : string
+    reason : string
+    counterparty : string
+    student_id : int <<FK>>
+    fee_item_id : int <<FK>>
+    category_id : int <<FK>>
+    payroll_ref : string
+    status : string
+    reversal_of_id : int <<FK>>
+    idempotency_key : string <<UNIQUE>>
+    approved_by : int <<FK>>
+  }
+  entity "attachment" as attachment {
+    *id : int <<PK>>
+    --
+    transaction_id : int <<FK>>
+    file : string
+  }
+  entity "cash_closure" as closure {
+    *id : int <<PK>>
+    --
+    cash_box_id : int <<FK>>
+    date : date
+    theoretical_balance : decimal
+    counted_balance : decimal
+    gap : decimal
+  }
+  entity "exchange_rate" as rate {
+    *id : int <<PK>>
+    --
+    date : date
+    source_currency : string
+    target_currency : string
+    rate : decimal
+    set_by : int <<FK>>
+  }
+  entity "printed_piece" as piece {
+    *id : int <<PK>>
+    --
+    transaction_id : int <<FK>>
+    payslip_id : int <<FK>>
+    type : string
+    print_count : int
+    last_printed_at : datetime
+  }
+}
+
+' ---------- External references ----------
+entity "section" as section <<external>>
+entity "student" as student <<external>>
+entity "fee_item" as fee_item <<external>>
+
+' ---------- Relationships ----------
+section ||--|| box : owns
+section ||--o{ category : scopes
+box ||--o{ trx : records
+student |o--o{ trx : pays
+fee_item |o--o{ trx : settles
+category |o--o{ trx : classifies
+trx |o--o| trx : reverses
+trx ||--o{ attachment : attached
+trx ||--o{ piece : printed
+box ||--o{ closure : closes
+
+note bottom of trx
+  Append-only ledger, never edited or deleted.
+  Types: STUDENT_PAYMENT, OTHER_INCOME, EXPENSE,
+  BANK_DEPOSIT, SALARY_PAYMENT, SALARY_ADVANCE.
+  Statuses: PENDING_APPROVAL, POSTED, REVERSED,
+  REJECTED.
+  Methods: CASH, BANK, MOBILE_MONEY (reference
+  mandatory for the last two).
+  Corrections via reversal_of_id only; retries
+  are deduplicated by idempotency_key.
+end note
+
+note bottom of trx
+  Numbering per cash box, format
+  REC-P-2026-000123 / BIN- / BOUT-, allocated
+  inside the same DB transaction via
+  saas.sequence_counter (no gap, no duplicate).
+end note
+
+note bottom of box
+  Exactly 2 for the pilot school (primary and
+  secondary). A cashier sees only their own box;
+  no operation may post on the other section's
+  box. An outflow cannot exceed the available
+  balance in that currency.
+end note
+
+note bottom of closure
+  Daily: cashier enters the counted balance,
+  the system computes gap vs. theoretical.
+end note
+
+note bottom of piece
+  Duplicata tracking: reprints are stamped
+  DUPLICATA. Exactly one of transaction_id /
+  payslip_id is set (payslip_id lives in the
+  payroll app).
+end note
+
+note bottom of student
+  Grey entities are external references,
+  defined in the academic (section, student)
+  and fees (fee_item) apps.
+  created_by (cashier) and approved_by
+  reference saas.user; SALARY_PAYMENT and
+  SALARY_ADVANCE rows are created by the
+  payroll app.
+end note
+
+@enduml

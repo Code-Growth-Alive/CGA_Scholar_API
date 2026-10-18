@@ -1,0 +1,130 @@
+@startuml payroll
+title CGA Scholar - Payroll (MLD)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #5F5E5A
+}
+skinparam entity<<external>> {
+  BackgroundColor #F5F4F1
+  BorderColor #B5B3AE
+  FontColor #7A7975
+}
+
+' ---------- Payroll ----------
+package "Payroll" #E6F1FB {
+  entity "salary_contract" as contract {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    base_amount : decimal
+    currency : string
+    start_date : date
+    end_date : date
+  }
+  entity "salary_advance" as advance {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    amount : decimal
+    currency : string
+    date : date
+    transaction_id : int <<FK>>
+    recovery_plan : string
+    remaining : decimal
+  }
+  entity "payslip" as payslip {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    period : string
+    gross : decimal
+    deductions : decimal
+    advance_recovered : decimal
+    net : decimal
+    currency : string
+    status : string
+    number : string
+    transaction_id : int <<FK>>
+  }
+  entity "payslip_line" as payslip_line {
+    *id : int <<PK>>
+    --
+    payslip_id : int <<FK>>
+    label : string
+    type : string
+    amount : decimal
+  }
+  entity "advance_recovery" as recovery {
+    *id : int <<PK>>
+    --
+    advance_id : int <<FK>>
+    payslip_id : int <<FK>>
+    amount : decimal
+  }
+}
+
+' ---------- External references ----------
+entity "staff" as staff <<external>>
+entity "transaction" as trx <<external>>
+
+' ---------- Relationships ----------
+staff ||--o{ contract : paid_under
+staff ||--o{ advance : requests
+staff ||--o{ payslip : receives
+
+payslip ||--o{ payslip_line : itemized
+advance ||--o{ recovery : recovered_by
+payslip ||--o{ recovery : deducts
+advance }o--|| trx : outflow
+payslip }o--o| trx : paid_by
+
+note bottom of contract
+  One active contract per staff
+  (start_date / end_date).
+end note
+
+note bottom of advance
+  Recorded as a cash outflow
+  (type SALARY_ADVANCE) subject to the
+  approval threshold. remaining carries over
+  month to month; recovery never exceeds
+  the payslip net.
+end note
+
+note bottom of payslip
+  period is YYYY-MM, one payslip per staff
+  per month.
+  Workflow: DRAFT -> APPROVED (Director)
+  -> PAID (creates a SALARY_PAYMENT transaction
+  on the correct cash box).
+  Immutable once APPROVED; corrections go
+  through a reversal.
+  net = gross - deductions - advance_recovered.
+end note
+
+note bottom of payslip_line
+  Allowances, bonuses and deductions:
+  type EARNING or DEDUCTION.
+end note
+
+note bottom of recovery
+  One row per advance recovered from a
+  payslip; the unrecovered remainder stays on
+  salary_advance.remaining and carries to the
+  next month.
+end note
+
+note bottom of staff
+  Grey entities are external references:
+  staff is defined in the academic app,
+  transaction in the treasury app
+  (SALARY_ADVANCE and SALARY_PAYMENT rows).
+end note
+
+@enduml

@@ -1,0 +1,99 @@
+@startuml attendance
+title CGA Scholar - Attendance (MLD)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #5F5E5A
+}
+skinparam entity<<external>> {
+  BackgroundColor #F5F4F1
+  BorderColor #B5B3AE
+  FontColor #7A7975
+}
+
+' ---------- Attendance ----------
+package "Attendance" #E1F5EE {
+  entity "attendance_session" as session {
+    *id : int <<PK>>
+    --
+    section_id : int <<FK>>
+    date : date
+    status : string
+    opened_by : int <<FK>>
+    validated_at : datetime
+  }
+  entity "attendance_line" as line {
+    *id : int <<PK>>
+    --
+    session_id : int <<FK>>
+    staff_id : int <<FK>>
+    status : string
+    arrival_time : time
+    reason : string
+  }
+  entity "attendance_correction" as correction {
+    *id : int <<PK>>
+    --
+    line_id : int <<FK>>
+    old_status : string
+    new_status : string
+    reason : string
+    corrected_by : int <<FK>>
+  }
+}
+
+' ---------- External references ----------
+entity "section" as section <<external>>
+entity "staff" as staff <<external>>
+entity "user" as user <<external>>
+
+' ---------- Relationships ----------
+section ||--o{ session : holds
+user |o--o{ session : opens
+session ||--o{ line : lists
+staff ||--o{ line : marked
+line ||--o{ correction : amends
+user |o--o{ correction : corrects
+
+note bottom of session
+  Unique per (section, date).
+  status: OPEN -> VALIDATED (locks the session).
+  Only the Director can unlock a validated
+  session or correct it afterwards; a
+  Supervisor cannot delete it.
+  Lines are generated for all active TEACHER
+  staff of the section.
+end note
+
+note bottom of line
+  status: PRESENT, ABSENT, LATE.
+  LATE requires arrival_time, ABSENT may carry
+  a reason. Batched, idempotent updates so a
+  client can replay ticks after a network drop.
+end note
+
+note bottom of correction
+  Post-validation corrections only; every
+  change is also written to audit_log.
+end note
+
+note bottom of staff
+  Grey entities are external references,
+  defined in the academic (section, staff)
+  and saas (user) apps.
+  Inactive staff do not appear in new
+  sessions but remain in history.
+end note
+
+note bottom of correction
+  Attendance rate = (present + late)
+  / session days in the period; late days
+  are also reported separately.
+end note
+
+@enduml

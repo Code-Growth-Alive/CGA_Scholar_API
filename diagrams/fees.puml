@@ -1,0 +1,104 @@
+@startuml fees
+title CGA Scholar - Fees (MLD)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #5F5E5A
+}
+skinparam entity<<external>> {
+  BackgroundColor #F5F4F1
+  BorderColor #B5B3AE
+  FontColor #7A7975
+}
+
+' ---------- Fees ----------
+package "Fees" #FAEEDA {
+  entity "fee_item" as fee_item {
+    *id : int <<PK>>
+    --
+    label : string
+    section_id : int <<FK>>
+    is_active : boolean
+  }
+  entity "fee_scale" as fee_scale {
+    *id : int <<PK>>
+    --
+    fee_item_id : int <<FK>>
+    class_id : int <<FK>>
+    school_year_id : int <<FK>>
+    amount : decimal
+    currency : string
+  }
+  entity "installment" as installment {
+    *id : int <<PK>>
+    --
+    fee_scale_id : int <<FK>>
+    rank : int
+    due_date : date
+    amount : decimal
+  }
+  entity "student_debt" as debt {
+    *id : int <<PK>>
+    --
+    student_id : int <<FK>>
+    fee_item_id : int <<FK>>
+    school_year_id : int <<FK>>
+    amount_due : decimal
+    currency : string
+    discount_amount : decimal
+    discount_reason : string
+    discount_approved_by : int <<FK>>
+  }
+}
+
+' ---------- External references ----------
+entity "section" as section <<external>>
+entity "school_class" as class <<external>>
+entity "school_year" as year <<external>>
+entity "student" as student <<external>>
+
+' ---------- Relationships ----------
+section ||--o{ fee_item : offers
+fee_item ||--o{ fee_scale : priced
+class ||--o{ fee_scale : applies
+year ||--o{ fee_scale : scopes
+fee_scale ||--o{ installment : split
+
+student ||--o{ debt : owes
+fee_item ||--o{ debt : for
+year ||--o{ debt : generated_for
+
+note bottom of fee_scale
+  Reference currency; amounts are
+  Decimal(14, 2), never floats.
+end note
+
+note bottom of installment
+  Splits a scale into ranked due dates
+  (rank, due_date, amount).
+end note
+
+note bottom of debt
+  POST /school-years/{id}/generate-debts
+  creates one debt per student per fee item
+  from the scale; idempotent (never duplicates).
+  Solvency: PAID, PARTIAL, UNPAID, plus an
+  OVERDUE flag when an installment date passed
+  with an unpaid portion.
+  Discounts need a reason and Director
+  approval (discount_approved_by).
+end note
+
+note bottom of student
+  Grey entities are external references,
+  defined in the academic app.
+  Payments and solvency status come from
+  treasury transactions.
+end note
+
+@enduml

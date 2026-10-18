@@ -1,0 +1,121 @@
+@startuml saas
+title CGA Scholar - SaaS and tenancy (MLD)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #5F5E5A
+}
+skinparam entity<<external>> {
+  BackgroundColor #F5F4F1
+  BorderColor #B5B3AE
+  FontColor #7A7975
+}
+
+' ---------- SaaS and tenancy ----------
+package "SaaS and tenancy" #F1EFE8 {
+  entity "school" as school {
+    *id : int <<PK>>
+    --
+    legal_name : string
+    logo : string
+    address : string
+    phone : string
+    approval_number : string
+    active_currencies : string
+  }
+  entity "user" as user {
+    *id : int <<PK>>
+    --
+    username : string <<UNIQUE>>
+    password_hash : string
+    role : string
+    cash_box_id : int <<FK>>
+    is_active : boolean
+    failed_attempts : int
+    locked_until : datetime
+  }
+  entity "plan" as plan {
+    *id : int <<PK>>
+    --
+    code : string <<UNIQUE>>
+    label : string
+  }
+  entity "feature" as feature {
+    *id : int <<PK>>
+    --
+    code : string <<UNIQUE>>
+    label : string
+  }
+  entity "school_subscription" as subscription {
+    *id : int <<PK>>
+    --
+    school_id : int <<FK>>
+    plan_id : int <<FK>>
+    starts_on : date
+    ends_on : date
+    extra_features : string
+  }
+  entity "audit_log" as audit {
+    *id : int <<PK>>
+    --
+    user_id : int <<FK>>
+    action : string
+    entity : string
+    entity_id : int
+    before : text
+    after : text
+    ip : string
+    timestamp : datetime
+  }
+  entity "sequence_counter" as seq {
+    *id : int <<PK>>
+    --
+    cash_box_id : int <<FK>>
+    year : int
+    last_value : int
+  }
+}
+
+entity "cash_box" as box <<external>>
+
+' ---------- Relationships ----------
+school ||--o{ user : employs
+school ||--o{ subscription : subscribes
+plan ||--o{ subscription : grants
+plan }o--o{ feature : includes
+school ||--o{ audit : traces
+user ||--o{ audit : performs
+box |o--o{ user : assigned
+box ||--o{ seq : numbers
+
+note bottom of user
+  Roles: PROMOTER, DIRECTOR, SUPERVISOR,
+  CASHIER_PRIMARY, CASHIER_SECONDARY, CGA_ADMIN.
+  A cashier is bound to exactly one cash box
+  (cash_box_id), nullable for non-cashiers.
+end note
+
+note bottom of seq
+  Gap-free numbering (receipts, vouchers,
+  payslips): one row per scope and year, locked
+  with SELECT FOR UPDATE inside the same DB
+  transaction as the operation.
+end note
+
+note bottom of school
+  Tenant root. Every table in every app also
+  carries school_id, created_at, created_by,
+  updated_at.
+end note
+
+note bottom of box
+  Grey entities are external references,
+  defined in another app (treasury here).
+end note
+
+@enduml
