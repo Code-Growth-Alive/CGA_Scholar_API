@@ -228,9 +228,9 @@ Payment methods: `CASH` (priority), `BANK`, `MOBILE_MONEY` (reference mandatory 
 
 ---
 
-## 7. API (`/api/v1`)
+## 7. API (`/api`)
 
-Conventions: JSON UTF-8, ISO 8601 dates, pagination with `page` and `page_size`, errors as `{code, message, fields}`, OpenAPI at `/api/v1/docs`. All list endpoints support `django-filter` filters, `search`, and `ordering`.
+Conventions: JSON UTF-8, ISO 8601 dates, pagination with `page` and `page_size`, errors as `{code, message, fields}`, OpenAPI at `/api/docs`. All list endpoints support `django-filter` filters, `search`, and `ordering`.
 
 ### Auth and users
 `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`

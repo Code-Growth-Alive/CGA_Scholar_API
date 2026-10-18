@@ -1,10 +1,10 @@
-[ ] Create core app (TimeStampedModel, tenant base, AuditLog, SequenceCounter)
-[ ] Fix saas models (User.role, School, SchoolYear scoping, Subscription)
-[ ] Refactor academic models (bugs, naming, constraints, remove Cash_Box)
-[ ] Attendance models (Session, Line, Correction)
-[ ] Fees models (FeeItem, FeeScale, Installment, StudentDebt)
-[ ] Treasury models (CashBox, Transaction, ExpenseCategory, CashClosure, ExchangeRate)
-[ ] Payroll models (SalaryContract, Advance, Payslip, PayslipLine)
-[ ] Settings + urls cleanup (AUTH_USER_MODEL, /api/v1 skeleton)
-[ ] Admin registration all apps
-[ ] Model business-rule tests + full validation run
+[x] Create core app (TimeStampedModel, tenant base, AuditLog, SequenceCounter) — core/models.py:5,35,50,93; migration core/0001
+[x] Fix saas models (User.role, School, SchoolYear scoping, Subscription) — saas/models.py:32 (role+lockout), :92 (SchoolYear per school, one-active invariant :110), :136 (extra_features); AUTH_USER_MODEL active
+[x] Refactor academic models (bugs, naming, constraints, remove Cash_Box) — Cash_Box removed (→treasury.CashBox); unique constraints (school+code), (direction+name), (staff+class+subject+year); Staff.direction (null = all sections); auto matricules
+[x] Attendance models (Session, Line, Correction) — attendance/models.py:9 (unique direction+date, validate/unlock :47,:55), :86 (late requires arrival_time, locked-session guard), :121 (correction), :139 (attendance_rate)
+[x] Fees models (FeeItem, FeeScale, Installment, StudentDebt) — fees/models.py:10,30,54,70; solvency PAID/PARTIAL/UNPAID + per-currency amount_paid + discount (:97–:133); unique (student+item+year)
+[x] Treasury models (CashBox, Transaction, ExpenseCategory, CashClosure, ExchangeRate) — treasury/models.py:11 (balance/currency), :82 (append-only, immutable when POSTED :189, reversal requires reason, numbering REC-P-YYYY-NNNNNN :178, idempotency_key index), :211 (closure gap auto-computed)
+[x] Payroll models (SalaryContract, Advance, Payslip, PayslipLine) — payroll/models.py:10 (one active per staff), :36 (remaining defaults to amount), :68 (compute_net never negative :105, immutable once approved :115)
+[x] Settings + urls cleanup (AUTH_USER_MODEL, /api skeleton) — main/settings.py:31 ("core"), :92 (AUTH_USER_MODEL=saas.User); main/urls.py → /api/ + JWT login/refresh (saas/urls.py) + Swagger /api/docs; old /api/v1/... redirects to /api/...; dead routes (users/schools/presences/finance) removed
+[x] Admin registration all apps — 7 admin.py registered (saas 7, academic 6, attendance 3, fees 3, treasury 6, payroll 3, core 2); TransactionAdmin blocks change of POSTED + all deletes; AuditLogAdmin fully read-only
+[x] Model business-rule tests + full validation run — 42/42 tests OK (saas 6, academic 6, attendance 7, fees 6, treasury 10, payroll 7); manage.py check: 0 issues; makemigrations --check: no pending changes
