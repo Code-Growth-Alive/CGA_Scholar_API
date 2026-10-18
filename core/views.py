@@ -5,14 +5,14 @@ from .serializers import AuditLogSerializer
 
 
 class CreatedByMixin:
-    """Stamp created_by with the request user on create."""
+    """Renseigne created_by avec l'utilisateur de la requête à la création."""
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
-    """Immutable audit trail. Read-only (admin/promoter gate added with permissions)."""
+    """Piste d'audit immuable. Lecture seule (contrôle admin/promoteur ajouté avec les permissions)."""
 
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer

@@ -1,4 +1,4 @@
-"""End-to-end smoke tests for the /api/v1 route layer."""
+"""Tests de fumée de bout en bout pour la couche de routes /api/v1."""
 from datetime import date
 
 from django.test import TestCase
@@ -102,7 +102,7 @@ class ApiSmokeTests(TestCase):
         resp = self.client.post(
             f"/api/debts/{debt.id}/discount/", {"discount_amount": "5"}, format="json"
         )
-        self.assertEqual(resp.status_code, 400)  # reason required
+        self.assertEqual(resp.status_code, 400)  # motif requis
 
     def test_transaction_numbering_and_journal(self):
         self.login()
@@ -126,7 +126,7 @@ class ApiSmokeTests(TestCase):
         self.assertEqual(len(resp.data), 1)
         resp = self.client.get(f"/api/cash-boxes/{box.id}/")
         self.assertEqual(resp.data["balance_usd"], "50.00")
-        self.assertIn(b'"balance_usd":"50.00"', resp.content)  # string in JSON, never float
+        self.assertIn(b'"balance_usd":"50.00"', resp.content)  # chaîne dans le JSON, jamais un flottant
 
     def test_idempotency_key_returns_original(self):
         self.login()
@@ -192,7 +192,7 @@ class ApiSmokeTests(TestCase):
         )
         self.assertEqual(resp.status_code, 201, resp.content)
         session_id = resp.data["id"]
-        self.assertEqual(len(resp.data["lines"]), 1)  # teacher auto-listed
+        self.assertEqual(len(resp.data["lines"]), 1)  # enseignant inscrit automatiquement
         resp = self.client.post(
             f"/api/attendance/sessions/{session_id}/mark-all-present/"
         )

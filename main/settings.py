@@ -13,7 +13,7 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
 
 # ---------------------------------------------------------------------------
-# Apps
+# Applications
 # ---------------------------------------------------------------------------
 
 INSTALLED_APPS = [
@@ -23,12 +23,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Third-party
+    # Paquets tiers
     "rest_framework",
     "django_filters",
     "drf_spectacular",
     "rest_framework_simplejwt.token_blacklist",
-    # Local
+    # Locales
     "core",
     "academic.apps.AcademicConfig",
     "saas.apps.SaasConfig",
@@ -39,7 +39,7 @@ INSTALLED_APPS = [
 ]
 
 # ---------------------------------------------------------------------------
-# Middleware
+# Couches intermédiaires (middleware)
 # ---------------------------------------------------------------------------
 
 MIDDLEWARE = [
@@ -72,7 +72,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "main.wsgi.application"
 
 # ---------------------------------------------------------------------------
-# Database
+# Base de données
 # ---------------------------------------------------------------------------
 
 DATABASES = {
@@ -87,7 +87,7 @@ DATABASES = {
 }
 
 # ---------------------------------------------------------------------------
-# Auth
+# Authentification
 # ---------------------------------------------------------------------------
 
 AUTH_USER_MODEL = "saas.User"
@@ -100,7 +100,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # ---------------------------------------------------------------------------
-# i18n
+# i18n (internationalisation)
 # ---------------------------------------------------------------------------
 
 LANGUAGE_CODE = "fr-fr"
@@ -109,7 +109,7 @@ USE_I18N = True
 USE_TZ = True
 
 # ---------------------------------------------------------------------------
-# Static & Media
+# Fichiers statiques et médias
 # ---------------------------------------------------------------------------
 
 STATIC_URL = "static/"
@@ -156,7 +156,7 @@ SIMPLE_JWT = {
 }
 
 # ---------------------------------------------------------------------------
-# Logging
+# Journalisation
 # ---------------------------------------------------------------------------
 
 LOGGING = {
@@ -192,7 +192,7 @@ LOGGING = {
 # ---------------------------------------------------------------------------
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "CGA Scholar API",
+    "TITLE": "API CGA Scholar",
     "DESCRIPTION": "API REST pour la gestion scolaire CGA Scholar",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,

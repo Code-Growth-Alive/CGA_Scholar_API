@@ -12,7 +12,7 @@ from drf_spectacular.views import (
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", RedirectView.as_view(url="/api/docs/", permanent=False), name="home"),
-    # API (versionless: /api/...)
+    # API (sans version : /api/...)
     path("api/", include("core.urls")),
     path("api/", include("saas.urls")),
     path("api/", include("academic.urls")),
@@ -28,7 +28,7 @@ urlpatterns = [
         name="swagger-ui",
     ),
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
-    # Backwards compatibility: old /api/v1/... links redirect to /api/...
+    # Rétrocompatibilité : les anciens liens /api/v1/... redirigent vers /api/...
     path(
         "api/v1/<path:rest>",
         RedirectView.as_view(url="/api/%(rest)s", permanent=False),

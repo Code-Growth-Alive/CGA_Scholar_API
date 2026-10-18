@@ -3,7 +3,7 @@ from django.db import models
 
 
 class TimeStampedModel(models.Model):
-    """Base model with audit timestamps and creator tracking."""
+    """Modèle de base avec horodatage d'audit et suivi du créateur."""
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -33,7 +33,7 @@ class SchoolScopedManager(models.Manager):
 
 
 class SchoolScopedModel(TimeStampedModel):
-    """Base model for every tenant-owned record."""
+    """Modèle de base pour tout enregistrement appartenant à un établissement."""
 
     school = models.ForeignKey(
         "saas.School",
@@ -48,7 +48,7 @@ class SchoolScopedModel(TimeStampedModel):
 
 
 class AuditLog(models.Model):
-    """Immutable audit trail. Never editable, never deletable."""
+    """Piste d'audit immuable. Jamais modifiable, jamais supprimable."""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -74,6 +74,8 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-timestamp"]
+        verbose_name = "Journal d'audit"
+        verbose_name_plural = "Journaux d'audit"
         indexes = [
             models.Index(fields=["school", "entity", "entity_id"]),
         ]
@@ -83,15 +85,15 @@ class AuditLog(models.Model):
 
     def save(self, *args, **kwargs):
         if self.pk:
-            raise ValueError("AuditLog entries are immutable.")
+            raise ValueError("Les entrées du journal d'audit sont immuables.")
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValueError("AuditLog entries cannot be deleted.")
+        raise ValueError("Les entrées du journal d'audit ne peuvent pas être supprimées.")
 
 
 class SequenceCounter(models.Model):
-    """Gap-free numbering per scope and year (receipts, vouchers, payslips)."""
+    """Numérotation sans trou par portée et par année (reçus, bordereaux, fiches de paie)."""
 
     scope = models.CharField(max_length=50)
     year = models.PositiveIntegerField()
@@ -99,16 +101,18 @@ class SequenceCounter(models.Model):
 
     class Meta:
         unique_together = ["scope", "year"]
+        verbose_name = "Compteur de séquence"
+        verbose_name_plural = "Compteurs de séquence"
 
     def __str__(self):
         return f"{self.scope}-{self.year}: {self.last_value}"
 
     @classmethod
     def next_value(cls, scope, year, padding=6):
-        """Allocate the next number inside the caller's DB transaction.
+        """Alloue le prochain numéro dans la transaction de l'appelant.
 
-        Must be called within transaction.atomic() with the row locked via
-        select_for_update (no-op on SQLite; required on MySQL).
+        Doit être appelé dans transaction.atomic() avec la ligne verrouillée via
+        select_for_update (sans effet sur SQLite ; requis sur MySQL).
         """
         from django.db import transaction
 
