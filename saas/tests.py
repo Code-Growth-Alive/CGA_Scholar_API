@@ -52,7 +52,10 @@ class SchoolYearTests(TestCase):
         from django.core.exceptions import ValidationError
 
         y = self._year("bad", date(2026, 6, 30), date(2025, 9, 1))
-        with self.assertRaises(ValidationError):
+        with self.assertRaisesMessage(
+            ValidationError,
+            "La date de fin doit être postérieure à la date de début.",
+        ):
             y.clean()
 
 

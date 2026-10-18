@@ -5,16 +5,16 @@ from django.db import models
 from core.models import SchoolScopedModel, TimeStampedModel
 
 class Currency(models.TextChoices):
-    USD = "USD", "US Dollar"
-    CDF = "CDF", "Congolese Franc"
+    USD = "USD", "Dollar américain"
+    CDF = "CDF", "Franc congolais"
 
 
 CURRENCY_CHOICES = Currency.choices
 
 
 class Sex(models.TextChoices):
-    MALE = "male", "Male"
-    FEMALE = "female", "Female"
+    MALE = "male", "Masculin"
+    FEMALE = "female", "Féminin"
 
 
 class Plan(models.Model):
@@ -22,19 +22,23 @@ class Plan(models.Model):
     name = models.CharField(max_length=100)
     description = models.TextField(null=True, blank=True)
 
+    class Meta:
+        verbose_name = "forfait"
+        verbose_name_plural = "forfaits"
+
     def __str__(self):
         return self.name
 
 
 class User(AbstractUser):
     class Role(models.TextChoices):
-        PROMOTER = "promoter", "Promoter"
-        DIRECTOR = "director", "Director"
-        SUPERVISOR = "supervisor", "Supervisor"
-        CASHIER_PRIMARY = "cashier_primary", "Cashier (primary)"
-        CASHIER_SECONDARY = "cashier_secondary", "Cashier (secondary)"
-        ACCOUNTANT = "accountant", "Accountant"
-        CGA_ADMIN = "cga_admin", "CGA admin"
+        PROMOTER = "promoter", "Promoteur"
+        DIRECTOR = "director", "Directeur"
+        SUPERVISOR = "supervisor", "Superviseur"
+        CASHIER_PRIMARY = "cashier_primary", "Caissier (primaire)"
+        CASHIER_SECONDARY = "cashier_secondary", "Caissier (secondaire)"
+        ACCOUNTANT = "accountant", "Comptable"
+        CGA_ADMIN = "cga_admin", "Administrateur CGA"
 
     role = models.CharField(
         max_length=30, choices=Role.choices, null=True, blank=True
@@ -50,6 +54,10 @@ class User(AbstractUser):
     is_active = models.BooleanField(default=True)
     failed_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "utilisateur"
+        verbose_name_plural = "utilisateurs"
 
     def __str__(self):
         return self.get_full_name() or self.username
@@ -71,7 +79,7 @@ class School(TimeStampedModel):
     phone = models.CharField(max_length=20, null=True, blank=True)
     website = models.URLField(null=True, blank=True)
     approval_number = models.CharField(max_length=50, null=True, blank=True)
-    active_currencies = models.JSONField(default=list)  # e.g. ["USD", "CDF"]
+    active_currencies = models.JSONField(default=list)  # ex. ["USD", "CDF"]
     owner = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -81,6 +89,10 @@ class School(TimeStampedModel):
     )
     is_active = models.BooleanField(default=True)
 
+    class Meta:
+        verbose_name = "école"
+        verbose_name_plural = "écoles"
+
     def __str__(self):
         return self.name
 
@@ -89,7 +101,9 @@ class School(TimeStampedModel):
             self.owner = owner
             self.save(update_fields=["owner"])
         else:
-            raise ValueError("Invalid owner. Must be a user with role 'director'.")
+            raise ValueError(
+                "Propriétaire invalide. Doit être un utilisateur au rôle « directeur »."
+            )
 
     def remove_owner(self):
         self.owner = None
@@ -105,13 +119,17 @@ class SchoolYear(SchoolScopedModel):
     class Meta:
         unique_together = ["school", "name"]
         ordering = ["-start_date"]
+        verbose_name = "année scolaire"
+        verbose_name_plural = "années scolaires"
 
     def __str__(self):
         return f"{self.name} — {self.school.name}"
 
     def clean(self):
         if self.start_date and self.end_date and self.end_date <= self.start_date:
-            raise ValidationError("end_date must be after start_date.")
+            raise ValidationError(
+                "La date de fin doit être postérieure à la date de début."
+            )
 
     def save(self, *args, **kwargs):
         if self.is_active:
@@ -126,6 +144,10 @@ class Feature(models.Model):
     name = models.CharField(max_length=100)
     description = models.TextField(null=True, blank=True)
     plans = models.ManyToManyField("Plan", related_name="features")
+
+    class Meta:
+        verbose_name = "fonctionnalité"
+        verbose_name_plural = "fonctionnalités"
 
     def __str__(self):
         return self.name
@@ -146,6 +168,8 @@ class Subscription(TimeStampedModel):
 
     class Meta:
         ordering = ["-start_date"]
+        verbose_name = "abonnement"
+        verbose_name_plural = "abonnements"
 
     def __str__(self):
         return f"{self.school.name} - {self.plan.name}"
@@ -159,11 +183,11 @@ class Subscription(TimeStampedModel):
 
 
 class SchoolSettings(SchoolScopedModel):
-    """Per-school configuration (thresholds, policies)."""
+    """Configuration d'une école (seuils, politiques)."""
 
     class OverpaymentPolicy(models.TextChoices):
-        REJECT = "reject", "Reject overpayment"
-        ALLOCATE_NEXT = "allocate_next", "Allocate to next fee item"
+        REJECT = "reject", "Rejeter le paiement excédentaire"
+        ALLOCATE_NEXT = "allocate_next", "Affecter à la rubrique de frais suivante"
 
     outflow_approval_threshold_usd = models.DecimalField(
         max_digits=14, decimal_places=2, default=0
@@ -178,7 +202,8 @@ class SchoolSettings(SchoolScopedModel):
     )
 
     class Meta:
-        verbose_name_plural = "school settings"
+        verbose_name = "paramètre de l'école"
+        verbose_name_plural = "paramètres de l'école"
 
     def __str__(self):
-        return f"Settings — {self.school.name}"
+        return f"Paramètres — {self.school.name}"

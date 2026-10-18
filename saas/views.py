@@ -31,15 +31,15 @@ User = get_user_model()
 
 
 class LoginView(TokenObtainPairView):
-    """POST /auth/login/ — returns access + refresh JWT."""
+    """POST /auth/login/ — renvoie les JWT access + refresh."""
 
 
 class RefreshView(TokenRefreshView):
-    """POST /auth/refresh/ — rotates the refresh token."""
+    """POST /auth/refresh/ — renouvelle le jeton refresh."""
 
 
 class LogoutView(generics.GenericAPIView):
-    """POST /auth/logout/ — blacklists the refresh token."""
+    """POST /auth/logout/ — révoque (blackliste) le jeton refresh."""
 
     serializer_class = LogoutSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -48,11 +48,11 @@ class LogoutView(generics.GenericAPIView):
         refresh = request.data.get("refresh")
         if refresh:
             RefreshToken(refresh).blacklist()
-        return Response({"detail": "Logged out."})
+        return Response({"detail": "Déconnexion effectuée."})
 
 
 class MeView(generics.RetrieveAPIView):
-    """GET /me/ — the authenticated user's profile."""
+    """GET /me/ — le profil de l'utilisateur authentifié."""
 
     serializer_class = MeSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -96,7 +96,7 @@ class SchoolYearViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="generate-debts")
     def generate_debts(self, request, pk=None):
-        """POST /school-years/{id}/generate-debts/ — idempotent debt generation."""
+        """POST /school-years/{id}/generate-debts/ — génération idempotente des dettes."""
         from fees.services import generate_debts_for_year
 
         year = self.get_object()

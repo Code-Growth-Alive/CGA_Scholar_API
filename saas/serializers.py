@@ -26,7 +26,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ["failed_attempts", "locked_until"]
 
     def create(self, validated_data):
-        validated_data.pop("created_by", None)  # User has no created_by field
+        validated_data.pop("created_by", None)  # L'utilisateur n'a pas de champ created_by
         password = validated_data.pop("password", None)
         user = User(**validated_data)
         if password:
