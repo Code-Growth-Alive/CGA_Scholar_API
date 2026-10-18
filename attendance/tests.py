@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from django.core.exceptions import ValidationError
@@ -62,15 +63,28 @@ class SessionTests(AttendanceFixture):
     def test_validate_locks_and_unlock_reopens(self):
         self.session.validate(self.user)
         self.assertTrue(self.session.is_locked)
+        with self.assertRaisesRegex(
+            ValidationError,
+            re.escape("La séance est déjà validée."),
+        ):
+            self.session.validate(self.user)
         self.session.unlock(self.user)
         self.assertFalse(self.session.is_locked)
+        with self.assertRaisesRegex(
+            ValidationError,
+            re.escape("La séance n'est pas validée."),
+        ):
+            self.session.unlock(self.user)
 
     def test_late_requires_arrival_time(self):
         line = AttendanceLine(
             session=self.session, staff=self.teacher,
             status=AttendanceLine.Status.LATE,
         )
-        with self.assertRaises(ValidationError):
+        with self.assertRaisesRegex(
+            ValidationError,
+            re.escape("Le champ arrival_time est requis lorsque le statut est LATE."),
+        ):
             line.clean()
 
     def test_line_clean_rejects_edit_on_locked_session(self):
@@ -81,7 +95,12 @@ class SessionTests(AttendanceFixture):
         self.session.refresh_from_db()
         line.session = self.session
         line.status = AttendanceLine.Status.PRESENT
-        with self.assertRaises(ValidationError):
+        with self.assertRaisesRegex(
+            ValidationError,
+            re.escape(
+                "La séance est validée ; utilisez une correction de présence à la place."
+            ),
+        ):
             line.clean()
 
     def test_attendance_rate(self):

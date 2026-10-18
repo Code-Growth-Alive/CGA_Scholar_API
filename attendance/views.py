@@ -31,7 +31,7 @@ class AttendanceSessionViewSet(CreatedByMixin, viewsets.ModelViewSet):
         session = self.get_object()
         if session.is_locked:
             return Response(
-                {"detail": "Session is validated."},
+                {"detail": "La séance est validée."},
                 status=status.HTTP_409_CONFLICT,
             )
         updated = session.lines.filter(status=AttendanceLine.Status.ABSENT).update(
@@ -48,14 +48,14 @@ class AttendanceSessionViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def unlock(self, request, pk=None):
-        """POST /attendance/sessions/{id}/unlock/ (Director)."""
+        """POST /attendance/sessions/{id}/unlock/ (Directeur)."""
         session = self.get_object()
         session.unlock(request.user)
         return Response({"status": session.status})
 
 
 class AttendanceLineViewSet(viewsets.ModelViewSet):
-    """Batch-friendly line updates; blocked on validated sessions by the model."""
+    """Mises à jour groupées des lignes ; bloquées sur les séances validées par le modèle."""
 
     queryset = AttendanceLine.objects.all().select_related("session", "staff")
     serializer_class = AttendanceLineSerializer

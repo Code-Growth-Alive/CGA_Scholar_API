@@ -7,11 +7,11 @@ from saas.models import User
 
 
 class AttendanceSession(SchoolScopedModel):
-    """One session per direction per day, opened by the Supervisor."""
+    """Une séance par direction par jour, ouverte par le superviseur."""
 
     class Status(models.TextChoices):
-        OPEN = "OPEN", "Open"
-        VALIDATED = "VALIDATED", "Validated"
+        OPEN = "OPEN", "Ouverte"
+        VALIDATED = "VALIDATED", "Validée"
 
     direction = models.ForeignKey(
         "academic.Direction", on_delete=models.CASCADE, related_name="attendance_sessions"
@@ -36,9 +36,11 @@ class AttendanceSession(SchoolScopedModel):
     class Meta:
         unique_together = ["direction", "date"]
         ordering = ["-date"]
+        verbose_name = "séance de présence"
+        verbose_name_plural = "séances de présence"
 
     def __str__(self):
-        return f"Attendance {self.date} — {self.direction}"
+        return f"Séance de présence {self.date} — {self.direction}"
 
     @property
     def is_locked(self):
@@ -46,7 +48,7 @@ class AttendanceSession(SchoolScopedModel):
 
     def validate(self, user):
         if self.is_locked:
-            raise ValidationError("Session already validated.")
+            raise ValidationError("La séance est déjà validée.")
         self.status = self.Status.VALIDATED
         self.validated_at = timezone.now()
         self.validated_by = user
@@ -54,17 +56,17 @@ class AttendanceSession(SchoolScopedModel):
 
     def unlock(self, user):
         if not self.is_locked:
-            raise ValidationError("Session is not validated.")
+            raise ValidationError("La séance n'est pas validée.")
         self.status = self.Status.OPEN
         self.validated_at = None
         self.validated_by = None
         self.save(update_fields=["status", "validated_at", "validated_by"])
 
     def generate_lines(self):
-        """Create a line for every active teacher of this direction.
+        """Crée une ligne pour chaque enseignant actif de cette direction.
 
-        A teacher without an explicit direction (Staff.direction null)
-        appears in every direction of the school.
+        Un enseignant sans direction explicite (Staff.direction nul)
+        apparaît dans toutes les directions de l'école.
         """
         from academic.models import Staff
 
@@ -84,12 +86,12 @@ class AttendanceSession(SchoolScopedModel):
 
 
 class AttendanceLine(models.Model):
-    """One teacher's attendance for a session."""
+    """La présence d'un enseignant pour une séance."""
 
     class Status(models.TextChoices):
-        PRESENT = "PRESENT", "Present"
+        PRESENT = "PRESENT", "Présent"
         ABSENT = "ABSENT", "Absent"
-        LATE = "LATE", "Late"
+        LATE = "LATE", "En retard"
 
     session = models.ForeignKey(
         AttendanceSession, on_delete=models.CASCADE, related_name="lines"
@@ -105,21 +107,25 @@ class AttendanceLine(models.Model):
 
     class Meta:
         unique_together = ["session", "staff"]
+        verbose_name = "ligne de présence"
+        verbose_name_plural = "lignes de présence"
 
     def __str__(self):
         return f"{self.staff} — {self.get_status_display()} ({self.session.date})"
 
     def clean(self):
         if self.status == self.Status.LATE and not self.arrival_time:
-            raise ValidationError("arrival_time is required when status is LATE.")
+            raise ValidationError(
+                "Le champ arrival_time est requis lorsque le statut est LATE."
+            )
         if self.session.is_locked:
             raise ValidationError(
-                "Session is validated; use an AttendanceCorrection instead."
+                "La séance est validée ; utilisez une correction de présence à la place."
             )
 
 
 class AttendanceCorrection(TimeStampedModel):
-    """Post-validation change of a line, kept for audit."""
+    """Modification d'une ligne après validation, conservée pour audit."""
 
     line = models.ForeignKey(
         AttendanceLine, on_delete=models.CASCADE, related_name="corrections"
@@ -132,12 +138,19 @@ class AttendanceCorrection(TimeStampedModel):
     )
     corrected_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        verbose_name = "correction de présence"
+        verbose_name_plural = "corrections de présence"
+
     def __str__(self):
         return f"Correction {self.line_id}: {self.old_status} → {self.new_status}"
 
 
 def attendance_rate(lines, period_start=None, period_end=None):
-    """(present + late) / total lines in period. Late reported separately."""
+    """(présents + en retard) / total des lignes de présence sur la période.
+
+    Les retards sont comptés à part.
+    """
     qs = lines
     if period_start:
         qs = qs.filter(session__date__gte=period_start)
