@@ -77,14 +77,13 @@ Les règles métier vivent dans les modules `services.py` (pas dans les vues ni 
 | Promoteur (Promoteur) | Lecture | Lecture, toutes les caisses; approuver les sorties | Lecture; approuver | Complet |
 | Directeur (Directeur) | Lecture; déverrouiller les sessions | Lecture, toutes les caisses; approuver les remises, les annulations, les sorties; fixer les taux de change et les barèmes de frais | Gérer, approuver | Complet |
 | Proviseur (Proviseur) | Créer session, pointer, valider | Import et dossiers des élèves | Aucun | Rapports de présence |
-| Caissier, primaire | Aucun | Propriété seulement (primaire): paiements, recettes, sorties, clôture | Aucun | Solde de la propre caisse |
-| Caissier, secondaire | Aucun | Propriété seulement (secondaire) | Aucun | Solde de la propre caisse |
+| Caissier (Caissier) | Aucun | Propriété seulement (caisse de sa direction): paiements, recettes, sorties, clôture | Aucun | Solde de la propre caisse |
 | Comptable (facultatif, V1.1) | Aucun | Lecture de tout | Préparer les fiches de paie | Rapports financiers |
 | Admin CGA | Config, support | Config, support, **aucune écriture financière** | Config seulement | Journal d'audit |
 
 Règles:
 - Les permissions sont appliquées côté serveur sur chaque route; la matrice ci-dessus est couverte par des tests automatisés.
-- Un caissier est lié à exactement une caisse; chaque requête financière est filtrée par cette caisse côté serveur. Un caissier primaire demandant la caisse secondaire reçoit **403**.
+- Un caissier est lié à exactement une caisse (relation un-à-un), donc à une seule direction; chaque requête financière est filtrée par cette caisse côté serveur. Un même caissier ne peut jamais être rattaché à deux directions.
 - L'authentification en libre-service de l'enseignant **n'est pas** dans V1 (voir section 12, question 1).
 
 ---
@@ -98,7 +97,7 @@ Toutes les tables portent: `id`, `school_id` (locataire), `created_at`, `created
 | Entité | Champs clés | Notes |
 |---|---|---|
 | `school` | legal_name, logo, address, phone, approval_number, active_currencies | En-tête d'impression |
-| `user` | username, password_hash, role, cash_box_id (nullable), is_active, failed_attempts, locked_until | |
+| `user` | username, password_hash, role (nullable), is_active, failed_attempts, locked_until | Le caissier est rattaché à sa caisse |
 | `school_year` | label, start, end, is_active | Une seule active par école |
 | `section` | code (KINDERGARTEN, PRIMARY, SECONDARY), label | Lie les classes et la caisse |
 | `school_class` | section_id, level, option, label | ex. "3e Commerciale et gestion" |
@@ -327,12 +326,12 @@ Tests automatisés obligatoires:
 - Calcul du taux de présence
 - Calcul du net de fiche de paie et récupération d'avance (y compris le report)
 - Numérotation des reçus: **aucun trou et aucun doublon** sur 100 paiements simultanés de deux caissiers (exécuté sur MySQL)
-- Matrice des permissions, isolation des caisses (caissier primaire → 403 sur la caisse secondaire), isolation des locataires
+- Matrice des permissions, isolation des caisses (un caissier n'accède qu'à la caisse de sa direction), isolation des locataires
 - Comportement d'Idempotency-Key
 - Immuabilité: aucune mise à jour ni suppression sur les transactions passées, les sessions validées, les fiches de paie approuvées
 
 Recette:
-1. Le caissier primaire ne peut voir ni modifier quoi que ce soit dans la caisse secondaire, et inversement.
+1. Un caissier ne peut voir ni modifier que la caisse de sa direction; un même caissier ne peut jamais être rattaché à deux directions.
 2. Un paiement partiel puis le solde fait passer un élève de PARTIAL à PAID, et le reçu affiche le bon montant en mots pour les deux devises.
 3. La numérotation des reçus n'a aucun trou après 100 paiements concurrents.
 4. Une session de présence validée ne peut pas être modifiée par le Proviseur; la correction du Directeur est journalisée.
