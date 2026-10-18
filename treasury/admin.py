@@ -36,7 +36,7 @@ class TransactionAdmin(admin.ModelAdmin):
     search_fields = ["number", "reference", "counterparty"]
 
     def has_change_permission(self, request, obj=None):
-        # Posted transactions are immutable everywhere, including admin.
+        # Les transactions comptabilisées sont immuables, y compris dans l'administration.
         if obj is not None and obj.status == Transaction.Status.POSTED:
             return False
         return super().has_change_permission(request, obj)

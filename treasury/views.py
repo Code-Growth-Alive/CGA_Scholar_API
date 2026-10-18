@@ -32,7 +32,7 @@ class CashBoxViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def journal(self, request, pk=None):
-        """GET /cash-boxes/{id}/journal/?from=&to=&type=&currency="""
+        """GET /cash-boxes/{id}/journal/?from=&to=&type=&currency= - Journal d'une caisse"""
         box = self.get_object()
         qs = box.transactions.all()
         date_from = request.query_params.get("from")
@@ -95,11 +95,11 @@ class TransactionViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-        """POST /transactions/{id}/approve/ — PENDING_APPROVAL -> POSTED."""
+        """POST /transactions/{id}/approve/ — En attente d'approbation -> Comptabilisé."""
         tx = self.get_object()
         if tx.status != Transaction.Status.PENDING_APPROVAL:
             return Response(
-                {"detail": "Only pending transactions can be approved."},
+                {"detail": "Seules les transactions en attente peuvent être approuvées."},
                 status=status.HTTP_409_CONFLICT,
             )
         tx.status = Transaction.Status.POSTED
@@ -110,17 +110,17 @@ class TransactionViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def reverse(self, request, pk=None):
-        """POST /transactions/{id}/reverse/ — counter-entry, Director approval."""
+        """POST /transactions/{id}/reverse/ — écriture inverse, avec approbation direction."""
         original = self.get_object()
         reason = request.data.get("reason")
         if not reason:
             return Response(
-                {"reason": ["A reason is required."]},
+                {"reason": ["Un motif est requis."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if original.status == Transaction.Status.REVERSED:
             return Response(
-                {"detail": "Already reversed."},
+                {"detail": "Déjà extournée."},
                 status=status.HTTP_409_CONFLICT,
             )
         counter_type = (

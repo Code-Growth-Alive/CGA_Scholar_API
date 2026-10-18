@@ -9,7 +9,7 @@ from saas.models import CURRENCY_CHOICES, User
 
 
 class CashBox(SchoolScopedModel):
-    """Physical cash box. Exactly 2 for the pilot school (primary/secondary)."""
+    """Caisse physique. Exactement 2 pour l'école pilote (primaire/secondaire)."""
 
     code = models.CharField(max_length=10)
     label = models.CharField(max_length=100)
@@ -23,13 +23,14 @@ class CashBox(SchoolScopedModel):
 
     class Meta:
         unique_together = ["school", "code"]
-        verbose_name_plural = "cash boxes"
+        verbose_name = "caisse"
+        verbose_name_plural = "caisses"
 
     def __str__(self):
         return f"{self.label} ({self.code})"
 
     def balance(self, currency):
-        """Available balance in one currency: posted inflows − posted outflows."""
+        """Solde disponible dans une devise : encaissements comptabilisés − dépenses comptabilisées."""
         txs = self.transactions.filter(status=Transaction.Status.POSTED, currency=currency)
         total = txs.aggregate(
             total=models.Sum(
@@ -66,7 +67,8 @@ class ExpenseCategory(SchoolScopedModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        verbose_name_plural = "expense categories"
+        verbose_name = "catégorie de dépense"
+        verbose_name_plural = "catégories de dépense"
 
     def __str__(self):
         return self.label
@@ -83,31 +85,33 @@ class ExchangeRate(SchoolScopedModel):
 
     class Meta:
         unique_together = ["school", "date", "source_currency", "target_currency"]
+        verbose_name = "taux de change"
+        verbose_name_plural = "taux de change"
 
     def __str__(self):
         return f"{self.source_currency}→{self.target_currency} @ {self.date}: {self.rate}"
 
 
 class Transaction(SchoolScopedModel):
-    """Append-only financial operation on a cash box."""
+    """Opération financière à écriture unique sur une caisse."""
 
     class Type(models.TextChoices):
-        STUDENT_PAYMENT = "STUDENT_PAYMENT", "Student payment"
-        OTHER_INCOME = "OTHER_INCOME", "Other income"
-        EXPENSE = "EXPENSE", "Expense"
-        BANK_DEPOSIT = "BANK_DEPOSIT", "Bank deposit"
-        SALARY_PAYMENT = "SALARY_PAYMENT", "Salary payment"
-        SALARY_ADVANCE = "SALARY_ADVANCE", "Salary advance"
+        STUDENT_PAYMENT = "STUDENT_PAYMENT", "Paiement de l'élève"
+        OTHER_INCOME = "OTHER_INCOME", "Autres recettes"
+        EXPENSE = "EXPENSE", "Dépense"
+        BANK_DEPOSIT = "BANK_DEPOSIT", "Dépôt bancaire"
+        SALARY_PAYMENT = "SALARY_PAYMENT", "Paiement de salaire"
+        SALARY_ADVANCE = "SALARY_ADVANCE", "Avance sur salaire"
 
     class Status(models.TextChoices):
-        PENDING_APPROVAL = "PENDING_APPROVAL", "Pending approval"
-        POSTED = "POSTED", "Posted"
-        REVERSED = "REVERSED", "Reversed"
-        REJECTED = "REJECTED", "Rejected"
+        PENDING_APPROVAL = "PENDING_APPROVAL", "En attente d'approbation"
+        POSTED = "POSTED", "Comptabilisé"
+        REVERSED = "REVERSED", "Extourné"
+        REJECTED = "REJECTED", "Rejeté"
 
     class Method(models.TextChoices):
-        CASH = "CASH", "Cash"
-        BANK = "BANK", "Bank"
+        CASH = "CASH", "Espèces"
+        BANK = "BANK", "Banque"
         MOBILE_MONEY = "MOBILE_MONEY", "Mobile money"
 
     INFLOW_TYPES = (Type.STUDENT_PAYMENT, Type.OTHER_INCOME)
@@ -162,6 +166,8 @@ class Transaction(SchoolScopedModel):
             models.Index(fields=["school", "idempotency_key"]),
         ]
         ordering = ["-date", "-id"]
+        verbose_name = "transaction"
+        verbose_name_plural = "transactions"
 
     PREFIXES = {
         Type.STUDENT_PAYMENT: "REC",
@@ -185,18 +191,18 @@ class Transaction(SchoolScopedModel):
 
     @classmethod
     def allocate_number(cls, cash_box, tx_type, date=None):
-        """REC-P-2026-000123 style: prefix, direction letter, year, sequence."""
+        """Style REC-P-2026-000123 : préfixe, lettre de direction, année, séquence."""
         date = date or timezone.localdate()
         section_letter = cash_box.direction.code[0]
         scope = f"{cls.PREFIXES[tx_type]}-{section_letter}"
         return SequenceCounter.next_value(scope=scope, year=date.year)
 
     def _check_direction_scope(self):
-        """Cash-box operations are direction-scoped, not just school-scoped.
+        """Les opérations de caisse sont limitées à la direction, pas uniquement à l'école.
 
-        A student payment may only be posted on a box of the student's
-        current direction; an expense category with a direction must match
-        the box's direction.
+        Un paiement d'élève ne peut être comptabilisé que sur une caisse
+        de la direction actuelle de l'élève ; une catégorie de dépense avec
+        une direction doit correspondre à la direction de la caisse.
         """
         if not self.cash_box_id:
             return
@@ -216,8 +222,7 @@ class Transaction(SchoolScopedModel):
                 and enrollment.school_class.direction_id != box_direction_id
             ):
                 raise ValidationError(
-                    "Direction mismatch: this student belongs to another "
-                    "direction than the cash box."
+                    "Incompatibilité de direction : cet élève appartient à une autre direction que celle de la caisse."
                 )
 
         if (
@@ -227,25 +232,24 @@ class Transaction(SchoolScopedModel):
             and self.category.direction_id != box_direction_id
         ):
             raise ValidationError(
-                "Direction mismatch: this expense category belongs to "
-                "another direction than the cash box."
+                "Incompatibilité de direction : cette catégorie de dépense appartient à une autre direction que celle de la caisse."
             )
 
     def save(self, *args, **kwargs):
         if self.pk:
             original = Transaction.objects.get(pk=self.pk)
             if original.status == self.Status.POSTED:
-                raise ValidationError("Posted transactions are immutable; reverse instead.")
+                raise ValidationError("Les transactions comptabilisées sont immuables ; veuillez les extourner à la place.")
         if self.method in (self.Method.BANK, self.Method.MOBILE_MONEY) and not self.reference:
-            raise ValidationError("reference is required for bank/mobile money payments.")
+            raise ValidationError("La référence est obligatoire pour les paiements par banque ou mobile money.")
         if self.reversal_of and not self.reason:
-            raise ValidationError("A reversal requires a reason.")
+            raise ValidationError("Un extourne nécessite un motif.")
         self._check_direction_scope()
         super().save(*args, **kwargs)
 
     def clean(self):
         if self.amount <= 0:
-            raise ValidationError("amount must be positive.")
+            raise ValidationError("Le montant doit être positif.")
 
 
 class Attachment(TimeStampedModel):
@@ -254,12 +258,16 @@ class Attachment(TimeStampedModel):
     )
     file = models.FileField(upload_to="transaction_attachments/")
 
+    class Meta:
+        verbose_name = "pièce jointe"
+        verbose_name_plural = "pièces jointes"
+
     def __str__(self):
         return self.file.name
 
 
 class CashClosure(SchoolScopedModel):
-    """Daily physical count vs theoretical balance, per currency."""
+    """Inventaire physique quotidien vs solde théorique, par devise."""
 
     cash_box = models.ForeignKey(
         CashBox, on_delete=models.CASCADE, related_name="closures"
@@ -273,9 +281,11 @@ class CashClosure(SchoolScopedModel):
     class Meta:
         unique_together = ["cash_box", "date", "currency"]
         ordering = ["-date"]
+        verbose_name = "clôture de caisse"
+        verbose_name_plural = "clôtures de caisse"
 
     def __str__(self):
-        return f"Closure {self.cash_box} — {self.date} ({self.currency})"
+        return f"Clôture {self.cash_box} — {self.date} ({self.currency})"
 
     def save(self, *args, **kwargs):
         self.gap = self.counted_balance - self.theoretical_balance

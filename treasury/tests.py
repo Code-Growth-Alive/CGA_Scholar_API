@@ -17,11 +17,11 @@ class TreasuryFixture(TestCase):
         self.user = User.objects.create_user("cash1", password="x", role=User.Role.CASHIER_PRIMARY)
         self.school = School.objects.create(name="L'Amitié")
         self.direction = Direction.objects.create(
-            school=self.school, code=Direction.Code.PRIMARY, name="Primary"
+            school=self.school, code=Direction.Code.PRIMARY, name="Primaire"
         )
         self.box = CashBox.objects.create(
             school=self.school, created_by=self.user,
-            code="P", label="Primary", direction=self.direction, cashier=self.user,
+            code="P", label="Caisse principale", direction=self.direction, cashier=self.user,
         )
 
     def make_tx(self, type=Transaction.Type.OTHER_INCOME, amount="100.00",
@@ -50,11 +50,11 @@ class NumberingTests(TreasuryFixture):
 
     def test_other_section_gets_own_sequence(self):
         sec = Direction.objects.create(
-            school=self.school, code=Direction.Code.SECONDARY, name="Secondary"
+            school=self.school, code=Direction.Code.SECONDARY, name="Secondaire"
         )
         box2 = CashBox.objects.create(
             school=self.school, created_by=self.user,
-            code="S", label="Secondary", direction=sec,
+            code="S", label="Caisse secondaire", direction=sec,
         )
         n1 = Transaction.allocate_number(self.box, Transaction.Type.EXPENSE)
         n2 = Transaction.allocate_number(box2, Transaction.Type.EXPENSE)
@@ -78,7 +78,7 @@ class ImmutabilityTests(TreasuryFixture):
             tx.save()
 
     def test_delete_disabled_in_flow(self):
-        # Append-only intent: admin disables delete; model keeps PROTECT on reversal.
+        # Principe d'écriture unique : l'admin désactive la suppression ; le modèle conserve PROTECT pour l'extourne.
         tx = self.make_tx()
         rev = self.make_tx(
             type=Transaction.Type.EXPENSE, number="BOUT-P-2026-000001",
@@ -103,7 +103,7 @@ class BalanceTests(TreasuryFixture):
 
 
 class DirectionScopeTests(TestCase):
-    """Cash-box operations are scoped to the box's direction."""
+    """Les opérations de caisse sont limitées à la direction de la caisse."""
 
     def setUp(self):
         self.user = User.objects.create_user(
@@ -111,18 +111,18 @@ class DirectionScopeTests(TestCase):
         )
         self.school = School.objects.create(name="L'Amitié")
         self.primary = Direction.objects.create(
-            school=self.school, code=Direction.Code.PRIMARY, name="Primary"
+            school=self.school, code=Direction.Code.PRIMARY, name="Primaire"
         )
         self.secondary = Direction.objects.create(
-            school=self.school, code=Direction.Code.SECONDARY, name="Secondary"
+            school=self.school, code=Direction.Code.SECONDARY, name="Secondaire"
         )
         self.primary_box = CashBox.objects.create(
             school=self.school, created_by=self.user,
-            code="P", label="Primary", direction=self.primary,
+            code="P", label="Caisse primaire", direction=self.primary,
         )
         self.secondary_box = CashBox.objects.create(
             school=self.school, created_by=self.user,
-            code="S", label="Secondary", direction=self.secondary,
+            code="S", label="Caisse secondaire", direction=self.secondary,
         )
         from academic.models import Class, Student, StudentClassHistory
         from saas.models import SchoolYear
@@ -161,7 +161,7 @@ class DirectionScopeTests(TestCase):
 
         cat = ExpenseCategory.objects.create(
             school=self.school, created_by=self.user,
-            label="Secondary supplies", direction=self.secondary,
+            label="Fournitures secondaires", direction=self.secondary,
         )
         with self.assertRaises(ValidationError):
             Transaction.objects.create(
