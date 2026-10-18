@@ -1,0 +1,299 @@
+@startuml cga_scholar_v1_erd
+title CGA Scholar V1 - Data model (key fields only)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #5F5E5A
+}
+
+' ---------- SaaS and tenancy ----------
+package "SaaS and tenancy" #F1EFE8 {
+  entity "school" as school {
+    *id : int <<PK>>
+    --
+    legal_name : string
+    logo : string
+    active_currencies : string
+  }
+  entity "user" as user {
+    *id : int <<PK>>
+    --
+    username : string
+    role : string
+    cash_box_id : int <<FK>>
+  }
+  entity "plan" as plan {
+    *id : int <<PK>>
+    --
+    code : string
+  }
+  entity "feature" as feature {
+    *id : int <<PK>>
+    --
+    code : string
+  }
+  entity "school_subscription" as subscription {
+    *id : int <<PK>>
+    --
+    plan_id : int <<FK>>
+    starts_on : date
+    ends_on : date
+  }
+  entity "audit_log" as audit {
+    *id : int <<PK>>
+    --
+    action : string
+    entity : string
+    timestamp : datetime
+  }
+}
+
+' ---------- Academic structure and people ----------
+package "Academic structure and people" #EEEDFE {
+  entity "school_year" as year {
+    *id : int <<PK>>
+    --
+    label : string
+    start : date
+    end : date
+    is_active : boolean
+  }
+  entity "section" as section {
+    *id : int <<PK>>
+    --
+    code : string
+    label : string
+  }
+  entity "school_class" as class {
+    *id : int <<PK>>
+    --
+    section_id : int <<FK>>
+    level : string
+    option : string
+  }
+  entity "staff" as staff {
+    *id : int <<PK>>
+    --
+    last_name : string
+    staff_type : string
+    employee_number : string
+    is_active : boolean
+  }
+  entity "assignment" as assignment {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    class_id : int <<FK>>
+    school_year_id : int <<FK>>
+    subject : string
+  }
+  entity "student" as student {
+    *id : int <<PK>>
+    --
+    student_number : string
+    last_name : string
+    class_id : int <<FK>>
+    is_active : boolean
+  }
+}
+
+' ---------- Attendance ----------
+package "Attendance" #E1F5EE {
+  entity "attendance_session" as session {
+    *id : int <<PK>>
+    --
+    section_id : int <<FK>>
+    date : date
+    status : string
+  }
+  entity "attendance_line" as line {
+    *id : int <<PK>>
+    --
+    session_id : int <<FK>>
+    staff_id : int <<FK>>
+    status : string
+    arrival_time : time
+  }
+}
+
+' ---------- Fees ----------
+package "Fees" #FAEEDA {
+  entity "fee_item" as fee_item {
+    *id : int <<PK>>
+    --
+    label : string
+    section_id : int <<FK>>
+  }
+  entity "fee_scale" as fee_scale {
+    *id : int <<PK>>
+    --
+    fee_item_id : int <<FK>>
+    class_id : int <<FK>>
+    amount : decimal
+    currency : string
+  }
+  entity "installment" as installment {
+    *id : int <<PK>>
+    --
+    fee_scale_id : int <<FK>>
+    rank : int
+    due_date : date
+    amount : decimal
+  }
+  entity "student_debt" as debt {
+    *id : int <<PK>>
+    --
+    student_id : int <<FK>>
+    fee_item_id : int <<FK>>
+    amount_due : decimal
+    discount_amount : decimal
+  }
+}
+
+' ---------- Treasury ----------
+package "Treasury" #FAECE7 {
+  entity "cash_box" as box {
+    *id : int <<PK>>
+    --
+    code : string
+    section_id : int <<FK>>
+  }
+  entity "expense_category" as category {
+    *id : int <<PK>>
+    --
+    label : string
+  }
+  entity "transaction" as trx {
+    *id : int <<PK>>
+    --
+    cash_box_id : int <<FK>>
+    type : string
+    number : string
+    amount : decimal
+    currency : string
+    exchange_rate : decimal
+    status : string
+    reversal_of_id : int <<FK>>
+    idempotency_key : string
+  }
+  entity "cash_closure" as closure {
+    *id : int <<PK>>
+    --
+    cash_box_id : int <<FK>>
+    date : date
+    counted_balance : decimal
+    gap : decimal
+  }
+  entity "exchange_rate" as rate {
+    *id : int <<PK>>
+    --
+    date : date
+    source_currency : string
+    rate : decimal
+  }
+  entity "printed_piece" as piece {
+    *id : int <<PK>>
+    --
+    transaction_id : int <<FK>>
+    print_count : int
+  }
+}
+
+' ---------- Payroll ----------
+package "Payroll" #E6F1FB {
+  entity "salary_contract" as contract {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    base_amount : decimal
+    currency : string
+  }
+  entity "salary_advance" as advance {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    transaction_id : int <<FK>>
+    amount : decimal
+    remaining : decimal
+  }
+  entity "payslip" as payslip {
+    *id : int <<PK>>
+    --
+    staff_id : int <<FK>>
+    transaction_id : int <<FK>>
+    period : string
+    gross : decimal
+    net : decimal
+    status : string
+  }
+  entity "advance_recovery" as recovery {
+    *id : int <<PK>>
+    --
+    advance_id : int <<FK>>
+    payslip_id : int <<FK>>
+    amount : decimal
+  }
+}
+
+' ---------- Relationships ----------
+school ||--o{ user : employs
+school ||--o{ year : runs
+school ||--o{ section : has
+school ||--o{ subscription : subscribes
+school ||--o{ rate : sets
+school ||--o{ audit : traces
+plan ||--o{ subscription : grants
+plan }o--o{ feature : includes
+
+section ||--o{ class : contains
+section ||--|| box : owns
+box |o--o{ user : assigned
+class ||--o{ student : enrols
+staff ||--o{ assignment : teaches
+class ||--o{ assignment : receives
+year ||--o{ assignment : scopes
+
+section ||--o{ session : holds
+session ||--o{ line : lists
+staff ||--o{ line : marked
+
+fee_item ||--o{ fee_scale : priced
+class ||--o{ fee_scale : applies
+fee_scale ||--o{ installment : split
+student ||--o{ debt : owes
+fee_item ||--o{ debt : for
+
+box ||--o{ trx : records
+student |o--o{ trx : pays
+fee_item |o--o{ trx : settles
+category |o--o{ trx : classifies
+trx |o--o| trx : reverses
+trx ||--o{ piece : printed
+box ||--o{ closure : closes
+
+staff ||--o{ contract : paid_under
+staff ||--o{ advance : requests
+staff ||--o{ payslip : receives
+advance ||--o{ recovery : recovered_by
+payslip ||--o{ recovery : deducts
+advance }o--|| trx : outflow
+payslip }o--o| trx : paid_by
+
+note bottom of trx
+  Append-only ledger.
+  Types: STUDENT_PAYMENT, OTHER_INCOME, EXPENSE,
+  BANK_DEPOSIT, SALARY_PAYMENT, SALARY_ADVANCE.
+  Corrections via reversal_of_id, never edit or delete.
+end note
+
+note bottom of school
+  Every table also carries school_id (tenant),
+  created_at, created_by, updated_at.
+end note
+
+@enduml
