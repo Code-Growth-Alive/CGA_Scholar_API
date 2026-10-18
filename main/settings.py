@@ -27,7 +27,9 @@ INSTALLED_APPS = [
     "rest_framework",
     "django_filters",
     "drf_spectacular",
+    "rest_framework_simplejwt.token_blacklist",
     # Local
+    "core",
     "academic.apps.AcademicConfig",
     "saas.apps.SaasConfig",
     "attendance.apps.AttendanceConfig",
@@ -88,7 +90,7 @@ DATABASES = {
 # Auth
 # ---------------------------------------------------------------------------
 
-# AUTH_USER_MODEL = "users.User"
+AUTH_USER_MODEL = "saas.User"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
