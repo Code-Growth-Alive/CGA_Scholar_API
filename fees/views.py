@@ -43,13 +43,13 @@ class StudentDebtViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def discount(self, request, pk=None):
-        """POST /debts/{id}/discount/ — applies a Director-approved discount."""
+        """POST /debts/{id}/discount/ — applique une remise approuvée par le Directeur."""
         debt = self.get_object()
         amount = request.data.get("discount_amount")
         reason = request.data.get("discount_reason")
         if not reason:
             return Response(
-                {"discount_reason": ["A reason is required."]},
+                {"discount_reason": ["Un motif est requis."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if amount is not None:
@@ -59,7 +59,7 @@ class StudentDebtViewSet(CreatedByMixin, viewsets.ModelViewSet):
                 debt.discount_amount = Decimal(str(amount))
             except InvalidOperation:
                 return Response(
-                    {"discount_amount": ["Invalid amount."]},
+                    {"discount_amount": ["Montant invalide."]},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
         debt.discount_reason = reason

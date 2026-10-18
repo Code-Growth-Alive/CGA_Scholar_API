@@ -2,10 +2,10 @@ from .models import FeeScale, StudentDebt
 
 
 def generate_debts_for_year(school_year):
-    """Create one debt per enrolled student per fee item of their class.
+    """Crée une dette par élève inscrit et par rubrique de frais de sa classe.
 
-    Idempotent: existing (student, fee_item, school_year) rows are left
-    untouched. Returns the number of newly created debts.
+    Idempotente : les lignes (élève, rubrique, année) existantes sont laissées
+    intactes. Retourne le nombre de dettes nouvellement créées.
     """
     from academic.models import StudentClassHistory
 

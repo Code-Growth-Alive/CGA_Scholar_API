@@ -8,7 +8,7 @@ from saas.models import CURRENCY_CHOICES
 
 
 class FeeItem(SchoolScopedModel):
-    """Tuition, registration, operating fees..."""
+    """Frais de scolarité, d'inscription, frais de fonctionnement..."""
 
     label = models.CharField(max_length=100)
     direction = models.ForeignKey(
@@ -21,14 +21,15 @@ class FeeItem(SchoolScopedModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        verbose_name_plural = "fee items"
+        verbose_name = "rubrique de frais"
+        verbose_name_plural = "rubriques de frais"
 
     def __str__(self):
         return self.label
 
 
 class FeeScale(models.Model):
-    """Amount of a fee item for a class and school year, in a currency."""
+    """Montant d'une rubrique de frais pour une classe et une année scolaire, dans une devise."""
 
     fee_item = models.ForeignKey(FeeItem, on_delete=models.CASCADE, related_name="scales")
     school_class = models.ForeignKey(
@@ -41,6 +42,8 @@ class FeeScale(models.Model):
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES)
 
     class Meta:
+        verbose_name = "barème de frais"
+        verbose_name_plural = "barèmes de frais"
         unique_together = ["fee_item", "school_class", "school_year"]
 
     def __str__(self):
@@ -48,11 +51,11 @@ class FeeScale(models.Model):
 
     def clean(self):
         if self.amount <= 0:
-            raise ValidationError("amount must be positive.")
+            raise ValidationError("le montant doit être positif.")
 
 
 class Installment(models.Model):
-    """Due date and partial amount of a fee scale."""
+    """Date d'échéance et montant partiel d'un barème de frais."""
 
     fee_scale = models.ForeignKey(FeeScale, on_delete=models.CASCADE, related_name="installments")
     rank = models.PositiveIntegerField()
@@ -60,6 +63,8 @@ class Installment(models.Model):
     amount = models.DecimalField(max_digits=14, decimal_places=2)
 
     class Meta:
+        verbose_name = "échéance"
+        verbose_name_plural = "échéances"
         unique_together = ["fee_scale", "rank"]
         ordering = ["rank"]
 
@@ -68,7 +73,7 @@ class Installment(models.Model):
 
 
 class StudentDebt(TimeStampedModel):
-    """Student's debt generated from a fee scale. Idempotent per (student, item, year)."""
+    """Dette de l'élève générée à partir d'un barème de frais. Idempotente par (élève, rubrique, année)."""
 
     student = models.ForeignKey(
         "academic.Student", on_delete=models.CASCADE, related_name="debts"
@@ -87,8 +92,9 @@ class StudentDebt(TimeStampedModel):
     )
 
     class Meta:
+        verbose_name = "dette de l'élève"
+        verbose_name_plural = "dettes de l'élève"
         unique_together = ["student", "fee_item", "school_year"]
-        verbose_name_plural = "student debts"
 
     def __str__(self):
         return f"{self.student} — {self.fee_item}: {self.amount_due} {self.currency}"
@@ -121,7 +127,7 @@ class StudentDebt(TimeStampedModel):
 
     @property
     def solvency_status(self):
-        """PAID / PARTIAL / UNPAID (OVERDUE is flagged at installment level)."""
+        """PAID / PARTIAL / UNPAID (OVERDUE est signalé au niveau de l'échéance)."""
         if self.remaining <= 0:
             return "PAID"
         if self.amount_paid > 0:
