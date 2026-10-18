@@ -10,17 +10,9 @@ class Plan(models.Model):
 
 
 class User(AbstractUser):
-    ROLE = (
-        ('promoter', 'Promoter'),
-        ('director', 'Director'),
-        ('supervisor', 'Supervisor'),
-        ('cashier', 'Cashier'),
-        ('admin', 'Admin'),
-    )
-    role = models.CharField(max_length=20, choices=ROLE)
+    sexe = models.CharField(max_length=10, choices=[('male', 'Male'), ('female', 'Female')], null=True, blank=True)
+    address = models.CharField(max_length=255, null=True, blank=True)
 
-    def __str__(self):
-        return self.username + " (" + self.get_role_display() + ")"
 
 class School(models.Model):
     name = models.CharField(max_length=100)
@@ -64,50 +56,10 @@ class Feature(models.Model):
     def __str__(self):
         return self.name
 
-class Direction(models.Model):
+class SchoolYear(models.Model):
     name = models.CharField(max_length=100)
-    description = models.TextField(null=True, blank=True)
-    director = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='directions')
-    school = models.ForeignKey('School', on_delete=models.CASCADE, related_name='directions')
-
+    start_date = models.DateField()
+    end_date = models.DateField()
+    
     def __str__(self):
         return self.name
-
-    def get_director_name(self):
-        return self.director.username if self.director else "No director assigned"
-
-    def add_director(self, director):
-        if director and director.role == 'director':
-            self.director = director
-            self.save()
-        else:
-            raise ValueError("Invalid director. Must be a user with role 'director'.")
-
-class Cash_Box(models.Model):
-    name = models.CharField(max_length=100)
-    description = models.TextField(null=True, blank=True)
-    cashier = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='cashiers')
-    direction = models.ForeignKey('Direction', on_delete=models.CASCADE, related_name='cashiers')
-
-    def __str__(self):
-        return self.name
-
-    def get_cashier_name(self):
-        return self.cashier.username if self.cashier else "No cashier assigned"
-
-    def get_direction_name(self):
-        return self.direction.name if self.direction else "No direction assigned"
-
-    def add_cashier(self, cashier):
-        if cashier and cashier.role == 'cashier':
-            self.cashier = cashier
-            self.save()
-        else:
-            raise ValueError("Invalid cashier. Must be a user with role 'cashier'.")
-
-    def remove_cashier(self):
-        self.cashier = None
-        self.save()
-
-    def delete(self, using = ..., keep_parents = ...):
-        return super().delete(using, keep_parents)
