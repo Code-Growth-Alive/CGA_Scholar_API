@@ -146,6 +146,10 @@ class AttendanceCorrection(TimeStampedModel):
         return f"Correction {self.line_id}: {self.old_status} → {self.new_status}"
 
 
+ATTENDANCE_SESSION_STATUS_CHOICES = AttendanceSession.Status
+ATTENDANCE_LINE_STATUS_CHOICES = AttendanceLine.Status
+
+
 def attendance_rate(lines, period_start=None, period_end=None):
     """(présents + en retard) / total des lignes de présence sur la période.
 

@@ -290,3 +290,6 @@ class CashClosure(SchoolScopedModel):
     def save(self, *args, **kwargs):
         self.gap = self.counted_balance - self.theoretical_balance
         super().save(*args, **kwargs)
+
+
+TRANSACTION_STATUS_CHOICES = Transaction.Status

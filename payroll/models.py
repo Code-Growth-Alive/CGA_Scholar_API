@@ -151,3 +151,6 @@ class PayslipLine(models.Model):
     def clean(self):
         if self.amount <= 0:
             raise ValidationError("Le montant doit être positif.")
+
+
+PAYSLIP_STATUS_CHOICES = Payslip.Status

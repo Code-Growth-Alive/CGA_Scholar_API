@@ -196,4 +196,11 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "API REST pour la gestion scolaire CGA Scholar",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "CurrencyEnum": "saas.models.CURRENCY_CHOICES",
+        "AttendanceSessionStatusEnum": "attendance.models.ATTENDANCE_SESSION_STATUS_CHOICES",
+        "AttendanceLineStatusEnum": "attendance.models.ATTENDANCE_LINE_STATUS_CHOICES",
+        "PayslipStatusEnum": "payroll.models.PAYSLIP_STATUS_CHOICES",
+        "TransactionStatusEnum": "treasury.models.TRANSACTION_STATUS_CHOICES",
+    },
 }
