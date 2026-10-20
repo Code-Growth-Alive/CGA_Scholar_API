@@ -205,3 +205,36 @@ class ApiSmokeTests(TestCase):
             f"/api/attendance/sessions/{session_id}/unlock/"
         )
         self.assertEqual(resp.data["status"], "OPEN")
+
+    def test_attendance_report(self):
+        self.login()
+        teacher = Staff.objects.create_user(
+            "ens2", password="x", school=self.school,
+            employee_number="E10", staff_type=Staff.StaffType.TEACHER,
+            direction=self.direction,
+        )
+        resp = self.client.post(
+            "/api/attendance/sessions/",
+            {
+                "school": self.school.id, "direction": self.direction.id,
+                "school_year": self.year.id,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        line_id = resp.data["lines"][0]["id"]
+        self.client.patch(
+            f"/api/attendance/lines/{line_id}/",
+            {"status": "LATE", "arrival_time": "08:15"},
+            format="json",
+        )
+        resp = self.client.get("/api/attendance/reports/?group_by=month")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(len(resp.data), 1)
+        row = resp.data[0]["staff"][0]
+        self.assertEqual(row["staff"], teacher.id)
+        self.assertEqual((row["present"], row["late"], row["total"]), (0, 1, 1))
+        self.assertAlmostEqual(row["rate"], 1.0)
+
+        resp = self.client.get("/api/attendance/reports/?group_by=year")
+        self.assertEqual(resp.status_code, 400)

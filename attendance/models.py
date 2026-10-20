@@ -150,6 +150,24 @@ ATTENDANCE_SESSION_STATUS_CHOICES = AttendanceSession.Status
 ATTENDANCE_LINE_STATUS_CHOICES = AttendanceLine.Status
 
 
+class AttendancePeriod(models.TextChoices):
+    """Granularité de regroupement des feuilles de présence calculées."""
+
+    DAY = "day", "Journalière"
+    WEEK = "week", "Hebdomadaire"
+    MONTH = "month", "Mensuelle"
+
+
+def _period_key(d, period):
+    """Clé de regroupement et libellé de période pour une date."""
+    if period == AttendancePeriod.WEEK:
+        iso = d.isocalendar()
+        return f"{iso.year}-W{iso.week:02d}"
+    if period == AttendancePeriod.MONTH:
+        return d.strftime("%Y-%m")
+    return d.isoformat()
+
+
 def attendance_rate(lines, period_start=None, period_end=None):
     """(présents + en retard) / total des lignes de présence sur la période.
 
@@ -167,3 +185,88 @@ def attendance_rate(lines, period_start=None, period_end=None):
         status__in=[AttendanceLine.Status.PRESENT, AttendanceLine.Status.LATE]
     ).count()
     return attended / total
+
+
+def build_attendance_report(
+    lines,
+    period=AttendancePeriod.DAY,
+    period_start=None,
+    period_end=None,
+    staff=None,
+    direction=None,
+):
+    """Feuille de présence calculée à partir des lignes quotidiennes.
+
+    Regroupe les lignes par période (`day`, `week`, `month`) et calcule, par
+    enseignant, les compteurs présent/absent/retard ainsi que le taux de
+    présence. Aucune donnée n'est persistée : la feuille est dérivée des
+    sessions journalières existantes.
+    """
+    qs = lines
+    if period_start:
+        qs = qs.filter(session__date__gte=period_start)
+    if period_end:
+        qs = qs.filter(session__date__lte=period_end)
+    if staff is not None:
+        qs = qs.filter(staff=staff)
+    if direction is not None:
+        qs = qs.filter(session__direction=direction)
+
+    qs = qs.select_related("staff", "session").order_by(
+        "session__date", "staff__id"
+    )
+
+    present = AttendanceLine.Status.PRESENT
+    absent = AttendanceLine.Status.ABSENT
+    late = AttendanceLine.Status.LATE
+
+    buckets = {}
+    for line in qs:
+        key = _period_key(line.session.date, period)
+        bucket = buckets.setdefault(
+            key,
+            {"period": key, "start_date": None, "end_date": None, "staff": {}},
+        )
+        d = line.session.date
+        if bucket["start_date"] is None or d < bucket["start_date"]:
+            bucket["start_date"] = d
+        if bucket["end_date"] is None or d > bucket["end_date"]:
+            bucket["end_date"] = d
+
+        entry = bucket["staff"].setdefault(
+            line.staff_id,
+            {
+                "staff": line.staff_id,
+                "staff_name": str(line.staff),
+                "present": 0,
+                "absent": 0,
+                "late": 0,
+                "total": 0,
+            },
+        )
+        entry["total"] += 1
+        if line.status == present:
+            entry["present"] += 1
+        elif line.status == late:
+            entry["late"] += 1
+        elif line.status == absent:
+            entry["absent"] += 1
+
+    if period == AttendancePeriod.WEEK:
+        ordered = sorted(buckets.values(), key=lambda b: b["start_date"])
+    elif period == AttendancePeriod.MONTH:
+        ordered = sorted(buckets.values(), key=lambda b: b["period"])
+    else:
+        ordered = sorted(buckets.values(), key=lambda b: b["period"], reverse=True)
+
+    report = []
+    for bucket in ordered:
+        staff_rows = []
+        for entry in bucket["staff"].values():
+            attended = entry["present"] + entry["late"]
+            entry["rate"] = attended / entry["total"] if entry["total"] else 0.0
+            staff_rows.append(entry)
+        staff_rows.sort(key=lambda e: e["staff_name"])
+        bucket["staff"] = staff_rows
+        report.append(bucket)
+    return report

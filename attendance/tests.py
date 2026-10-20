@@ -10,8 +10,10 @@ from saas.models import School, SchoolYear, User
 
 from .models import (
     AttendanceLine,
+    AttendancePeriod,
     AttendanceSession,
     attendance_rate,
+    build_attendance_report,
 )
 
 
@@ -116,3 +118,59 @@ class SessionTests(AttendanceFixture):
             session=self.session, staff=t2, status=AttendanceLine.Status.ABSENT,
         )
         self.assertAlmostEqual(attendance_rate(AttendanceLine.objects.all()), 0.5)
+
+
+class ReportTests(AttendanceFixture):
+    def _line(self, day, staff, line_status):
+        session, _ = AttendanceSession.objects.get_or_create(
+            school=self.school, direction=self.direction, date=day,
+            defaults={
+                "created_by": self.user, "opened_by": self.user,
+                "school_year": self.year,
+            },
+        )
+        return AttendanceLine.objects.create(
+            session=session, staff=staff, status=line_status,
+            arrival_time="08:15" if line_status == AttendanceLine.Status.LATE else None,
+        )
+
+    def test_build_report_groups_by_day(self):
+        self._line(date(2026, 10, 5), self.teacher, AttendanceLine.Status.PRESENT)
+        self._line(date(2026, 10, 6), self.teacher, AttendanceLine.Status.LATE)
+        report = build_attendance_report(
+            AttendanceLine.objects.all(), period=AttendancePeriod.DAY
+        )
+        self.assertEqual(len(report), 2)
+        entry = report[0]["staff"][0]
+        self.assertEqual(entry["total"], 1)
+        self.assertAlmostEqual(entry["rate"], 1.0)
+
+    def test_build_report_groups_by_week(self):
+        self._line(date(2026, 10, 5), self.teacher, AttendanceLine.Status.PRESENT)  # Mon
+        self._line(date(2026, 10, 6), self.teacher, AttendanceLine.Status.ABSENT)   # Tue
+        self._line(date(2026, 10, 12), self.teacher, AttendanceLine.Status.PRESENT)  # next Mon
+        report = build_attendance_report(
+            AttendanceLine.objects.all(), period=AttendancePeriod.WEEK
+        )
+        self.assertEqual(len(report), 2)
+        week1 = report[0]
+        self.assertEqual(week1["period"], "2026-W41")
+        entry = week1["staff"][0]
+        self.assertEqual((entry["present"], entry["absent"]), (1, 1))
+        self.assertAlmostEqual(entry["rate"], 0.5)
+
+    def test_build_report_groups_by_month_and_filters_staff(self):
+        other = Staff.objects.create_user(
+            "t9", password="x", school=self.school,
+            employee_number="E9", staff_type=Staff.StaffType.TEACHER,
+        )
+        self._line(date(2026, 10, 5), self.teacher, AttendanceLine.Status.PRESENT)
+        self._line(date(2026, 11, 5), self.teacher, AttendanceLine.Status.ABSENT)
+        self._line(date(2026, 10, 5), other, AttendanceLine.Status.ABSENT)
+        report = build_attendance_report(
+            AttendanceLine.objects.all(),
+            period=AttendancePeriod.MONTH,
+            staff=self.teacher.id,
+        )
+        self.assertEqual([b["period"] for b in report], ["2026-10", "2026-11"])
+        self.assertTrue(all(len(b["staff"]) == 1 for b in report))

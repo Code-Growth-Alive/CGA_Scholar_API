@@ -33,3 +33,20 @@ class AttendanceCorrectionSerializer(serializers.ModelSerializer):
             "id", "line", "old_status", "new_status", "reason",
             "corrected_by", "corrected_at",
         ]
+
+
+class AttendanceStaffSummarySerializer(serializers.Serializer):
+    staff = serializers.IntegerField()
+    staff_name = serializers.CharField()
+    present = serializers.IntegerField()
+    absent = serializers.IntegerField()
+    late = serializers.IntegerField()
+    total = serializers.IntegerField()
+    rate = serializers.FloatField()
+
+
+class AttendancePeriodSheetSerializer(serializers.Serializer):
+    period = serializers.CharField()
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    staff = AttendanceStaffSummarySerializer(many=True)

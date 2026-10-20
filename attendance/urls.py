@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     AttendanceCorrectionViewSet,
     AttendanceLineViewSet,
+    AttendanceReportView,
     AttendanceSessionViewSet,
 )
 
@@ -18,5 +19,6 @@ router.register(
 )
 
 urlpatterns = [
+    path("attendance/reports/", AttendanceReportView.as_view(), name="attendance-report"),
     path("", include(router.urls)),
 ]

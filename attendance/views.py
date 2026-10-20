@@ -1,13 +1,21 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from core.views import CreatedByMixin
 
-from .models import AttendanceCorrection, AttendanceLine, AttendanceSession
+from .models import (
+    AttendanceCorrection,
+    AttendanceLine,
+    AttendancePeriod,
+    AttendanceSession,
+    build_attendance_report,
+)
 from .serializers import (
     AttendanceCorrectionSerializer,
     AttendanceLineSerializer,
+    AttendancePeriodSheetSerializer,
     AttendanceSessionSerializer,
 )
 
@@ -75,3 +83,30 @@ class AttendanceCorrectionViewSet(CreatedByMixin, viewsets.ModelViewSet):
         line = correction.line
         line.status = correction.new_status
         line.save(update_fields=["status"])
+
+
+class AttendanceReportView(APIView):
+    """Feuille de présence calculée (journalière, hebdomadaire, mensuelle).
+
+    GET /attendance/reports/?group_by=day|week|month&from=&to=&staff=&direction=
+    """
+
+    def get(self, request):
+        group_by = request.query_params.get("group_by", AttendancePeriod.DAY)
+        if group_by not in AttendancePeriod.values:
+            return Response(
+                {"detail": "group_by doit être 'day', 'week' ou 'month'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        kwargs = {
+            "period": group_by,
+            "period_start": request.query_params.get("from") or None,
+            "period_end": request.query_params.get("to") or None,
+            "staff": request.query_params.get("staff") or None,
+            "direction": request.query_params.get("direction") or None,
+        }
+        lines = AttendanceLine.objects.all()
+        report = build_attendance_report(lines, **kwargs)
+        serializer = AttendancePeriodSheetSerializer(report, many=True)
+        return Response(serializer.data)
