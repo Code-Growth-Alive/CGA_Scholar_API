@@ -6,6 +6,50 @@ from core.models import SchoolScopedModel, TimeStampedModel
 from saas.models import User
 
 
+class FingerprintTemplate(SchoolScopedModel):
+    """Modèle de gabarit d'empreinte digitale pour l'authentification par biométrie."""
+
+    class Algorithm(models.TextChoices):
+        MINDTCT = "MINDTCT", "NBIS MINDTCT"
+        FINGERNET = "FINGERNET", "FingerNet"
+        AFIS = "AFIS", "afis (communautaire)"
+        BUILTIN = "BUILTIN", "Intégré"
+        OTHER = "OTHER", "Autre"
+
+    staff = models.ForeignKey(
+        "academic.Staff",
+        on_delete=models.CASCADE,
+        related_name="fingerprint_templates",
+    )
+    template_data = models.TextField(
+        help_text="Gabarit sérialisé (base64/JSON/minuties)."
+    )
+    image_hash = models.CharField(max_length=64, null=True, blank=True)
+    algorithm = models.CharField(
+        max_length=20, choices=Algorithm.choices, default=Algorithm.MINDTCT
+    )
+    quality = models.IntegerField(null=True, blank=True)
+    minutiae_count = models.IntegerField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    is_primary = models.BooleanField(default=True)
+    enrolled_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="fingerprint_templates_enrolled",
+    )
+    enrolled_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "gabarit d'empreinte"
+        verbose_name_plural = "gabarits d'empreintes"
+        ordering = ["-enrolled_at"]
+
+    def __str__(self):
+        return f"Empreinte {self.staff} ({self.algorithm})"
+
+
 class AttendanceSession(SchoolScopedModel):
     """Une séance par direction par jour, ouverte par le superviseur."""
 

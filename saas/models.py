@@ -54,6 +54,8 @@ class User(AbstractUser):
     failed_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
 
+    biometric_data = models.TextField(null=True, blank=True)
+
     class Meta:
         verbose_name = "utilisateur"
         verbose_name_plural = "utilisateurs"
@@ -68,6 +70,8 @@ class User(AbstractUser):
         return bool(
             self.locked_until and self.locked_until > timezone.now()
         )
+
+    
 
 
 class School(TimeStampedModel):
