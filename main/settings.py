@@ -140,7 +140,36 @@ REST_FRAMEWORK = {
         "rest_framework.filters.OrderingFilter",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "register": "5/hour",
+        "password_reset": "5/hour",
+    },
 }
+
+# ---------------------------------------------------------------------------
+# Authentification applicative
+# ---------------------------------------------------------------------------
+
+AUTH_MAX_FAILED_ATTEMPTS = int(os.environ.get("AUTH_MAX_FAILED_ATTEMPTS", "5"))
+AUTH_LOCKOUT_MINUTES = int(os.environ.get("AUTH_LOCKOUT_MINUTES", "15"))
+PASSWORD_RESET_TIMEOUT = int(os.environ.get("PASSWORD_RESET_TIMEOUT", "3600"))
+REGISTRATION_AUTO_ACTIVATE = os.environ.get(
+    "REGISTRATION_AUTO_ACTIVATE", "False"
+).lower() in ("true", "1", "yes")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+
+# ---------------------------------------------------------------------------
+# E-mail (réinitialisation de mot de passe)
+# ---------------------------------------------------------------------------
+
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend",
+)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@cgascholar.local")
 
 # ---------------------------------------------------------------------------
 # Simple JWT
