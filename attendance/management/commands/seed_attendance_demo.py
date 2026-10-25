@@ -71,7 +71,7 @@ class Command(BaseCommand):
             username="proviseur",
             defaults={"role": User.Role.SUPERVISOR, "is_active": True},
         )
-        supervisor.set_password("secret123")
+        supervisor.set_password("password@2026")
         supervisor.save()
 
         teachers = []
@@ -88,7 +88,7 @@ class Command(BaseCommand):
                 },
             )
             if created:
-                staff.set_password("secret123")
+                staff.set_password("password@2026")
                 staff.save()
             teachers.append(staff)
 
@@ -134,6 +134,6 @@ class Command(BaseCommand):
             )
         )
         self.stdout.write(
-            "Login: proviseur / secret123  (rôle superviseur)\n"
-            "Enseignants: t_kalala, t_mbala, t_ngoy / secret123"
+            "Login: proviseur / password@2026  (rôle superviseur)\n"
+            "Enseignants: t_kalala, t_mbala, t_ngoy / password@2026"
         )
