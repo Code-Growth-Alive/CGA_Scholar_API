@@ -9,7 +9,5 @@
 [x] Enregistrement admin de toutes les apps — 7 admin.py enregistrés (saas 7, academic 6, attendance 3, fees 3, treasury 6, payroll 3, core 2); TransactionAdmin bloque le changement de POSTED + toutes les suppressions; AuditLogAdmin entièrement en lecture seule
 [x] Tests des règles métier des modèles + exécution complète de validation — 42/42 tests OK (saas 6, academic 6, attendance 7, fees 6, treasury 10, payroll 7); manage.py check: 0 issues; makemigrations --check: no pending changes
 [x] API d'authentification complètes — register/signup, login (username ou e-mail), refresh, verify, logout (blacklist), change-password, forgot/reset-password, reset admin ; verrouillage 5 échecs/15 min, throttling, JWT avec rôle
-[x] Biométrie de présence — modèles FingerprintTemplate + endpoints extract/match/clock-in, matcher MINDTCT → FingerNet → afis → built-in, liaison User.biometric_data
 [x] Données de démonstration — `python manage.py seed_demo [--reset]` (15 comptes, mot de passe `password@2026`), documentation `docs/DEMO_DATA.md`, tests d'idempotence et de connexion
 [x] Tableau de bord super administrateur — routes `/api/dashboard/super-admin/` (overview, schools, users, subscriptions, activity), permission `IsSuperAdmin`, filtres `school`/`days`, tests dédiés
-[x] Durcissement biométrie pour déploiement — moteur SIFT intégré, NBIS CLI optionnel, chiffrement Fernet, `template_data` write-only, portée multi-écoles, permissions admin, throttling, endpoint `enroll`/`diagnostics`, doc `docs/BIOMETRICS.md`, 94/94 tests OK

@@ -4,7 +4,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from academic.models import Staff, Student
-from attendance.models import AttendanceLine, AttendanceSession, FingerprintTemplate
+from attendance.models import AttendanceLine, AttendanceSession
 from fees.models import FeeItem, FeeScale, StudentDebt
 from payroll.models import Payslip
 from saas.models import School, User
@@ -26,7 +26,6 @@ class SeedDemoTests(TestCase):
             "students": Student.objects.count(),
             "sessions": AttendanceSession.objects.count(),
             "lines": AttendanceLine.objects.count(),
-            "fingerprints": FingerprintTemplate.objects.count(),
             "fee_items": FeeItem.objects.count(),
             "fee_scales": FeeScale.objects.count(),
             "debts": StudentDebt.objects.count(),
@@ -45,7 +44,6 @@ class SeedDemoTests(TestCase):
         self.assertEqual(first["staff"], 9)
         self.assertEqual(first["students"], 5)
         self.assertEqual(first["sessions"], 20)
-        self.assertEqual(first["fingerprints"], 3)
         self.assertEqual(first["fee_items"], 3)
         self.assertEqual(first["fee_scales"], 9)
         self.assertEqual(first["debts"], 15)

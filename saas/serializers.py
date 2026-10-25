@@ -230,9 +230,9 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             "id", "username", "email", "first_name", "last_name", "role",
             "phone", "sexe", "address", "is_active", "failed_attempts",
-            "locked_until", "biometric_data", "password",
+            "locked_until", "password",
         ]
-        read_only_fields = ["failed_attempts", "locked_until", "biometric_data"]
+        read_only_fields = ["failed_attempts", "locked_until"]
 
     def create(self, validated_data):
         validated_data.pop("created_by", None)  # L'utilisateur n'a pas de champ created_by
@@ -265,9 +265,9 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name", "role",
-            "phone", "sexe", "address", "is_active", "biometric_data",
+            "phone", "sexe", "address", "is_active",
         ]
-        read_only_fields = ["id", "username", "role", "is_active", "biometric_data"]
+        read_only_fields = ["id", "username", "role", "is_active"]
 
 
 class PlanSerializer(serializers.ModelSerializer):

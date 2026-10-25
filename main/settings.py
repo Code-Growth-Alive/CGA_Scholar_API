@@ -144,32 +144,8 @@ REST_FRAMEWORK = {
         "login": "10/min",
         "register": "5/hour",
         "password_reset": "5/hour",
-        "biometric_extract": "30/min",
-        "biometric_match": "60/min",
-        "biometric_clock_in": "60/min",
-        "biometric_enroll": "10/hour",
     },
 }
-
-# ---------------------------------------------------------------------------
-# Biométrie (empreintes digitales)
-# ---------------------------------------------------------------------------
-
-BIOMETRIC_BACKEND = os.environ.get("BIOMETRIC_BACKEND", "auto")
-BIOMETRIC_MATCH_THRESHOLD = float(
-    os.environ.get("BIOMETRIC_MATCH_THRESHOLD", "0.30")
-)
-BIOMETRIC_NBIS_THRESHOLD = int(
-    os.environ.get("BIOMETRIC_NBIS_THRESHOLD", "40")
-)
-BIOMETRIC_MIN_QUALITY = int(os.environ.get("BIOMETRIC_MIN_QUALITY", "35"))
-BIOMETRIC_MAX_IMAGE_BYTES = int(
-    os.environ.get("BIOMETRIC_MAX_IMAGE_BYTES", str(5 * 1024 * 1024))
-)
-BIOMETRIC_DEMO_MODE = os.environ.get(
-    "BIOMETRIC_DEMO_MODE", "False"
-).lower() in ("true", "1", "yes")
-BIOMETRIC_ENCRYPTION_KEY = os.environ.get("BIOMETRIC_ENCRYPTION_KEY", "")
 
 # ---------------------------------------------------------------------------
 # Authentification applicative

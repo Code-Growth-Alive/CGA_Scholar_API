@@ -6,7 +6,6 @@ from .views import (
     AttendanceLineViewSet,
     AttendanceReportView,
     AttendanceSessionViewSet,
-    FingerprintTemplateViewSet,
 )
 
 router = DefaultRouter()
@@ -17,10 +16,6 @@ router.register("attendance/lines", AttendanceLineViewSet, basename="attendancel
 router.register(
     "attendance/corrections", AttendanceCorrectionViewSet,
     basename="attendancecorrection",
-)
-router.register(
-    "attendance/fingerprints", FingerprintTemplateViewSet,
-    basename="fingerprinttemplate",
 )
 
 urlpatterns = [

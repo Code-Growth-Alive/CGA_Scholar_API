@@ -5,8 +5,6 @@ Usage :
 
 Tous les comptes créés utilisent le mot de passe : password@2026
 """
-import hashlib
-import json
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -15,12 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from academic.models import Assignment, Class, Direction, Staff, Student, StudentClassHistory
-from attendance.models import (
-    AttendanceCorrection,
-    AttendanceLine,
-    AttendanceSession,
-    FingerprintTemplate,
-)
+from attendance.models import AttendanceCorrection, AttendanceLine, AttendanceSession
 from fees.models import FeeItem, FeeScale, Installment, StudentDebt
 from fees.services import generate_debts_for_year
 from payroll.models import Payslip, PayslipLine, SalaryAdvance, SalaryContract
@@ -132,7 +125,6 @@ class Command(BaseCommand):
         self._treasury(school, admin, cash_boxes, students, fee_items)
         self._payroll(school, admin, teachers)
         self._attendance(school, year, directions, staff, admin)
-        self._fingerprints(staff, admin)
 
         self._report(school, year, staff, students, cash_boxes)
 
@@ -150,7 +142,6 @@ class Command(BaseCommand):
         AttendanceCorrection.objects.filter(line__session__school=school).delete()
         AttendanceLine.objects.filter(session__school=school).delete()
         AttendanceSession.objects.filter(school=school).delete()
-        FingerprintTemplate.objects.filter(school=school).delete()
 
         PayslipLine.objects.filter(payslip__school=school).delete()
         Payslip.objects.filter(school=school).delete()
@@ -571,35 +562,6 @@ class Command(BaseCommand):
                             else None,
                         )
 
-    def _fingerprints(self, staff, admin):
-        for member in staff:
-            if member.staff_type != Staff.StaffType.TEACHER:
-                continue
-            token = hashlib.sha256(f"{member.username}:{PASSWORD}".encode()).hexdigest()
-            template, _ = FingerprintTemplate.objects.get_or_create(
-                school=member.school,
-                staff=member,
-                algorithm=FingerprintTemplate.Algorithm.BUILTIN,
-                defaults={
-                    "template_data": json.dumps({"hash": token}),
-                    "image_hash": token,
-                    "quality": 85,
-                    "minutiae_count": 42,
-                    "is_active": True,
-                    "is_primary": True,
-                    "enrolled_by": admin,
-                },
-            )
-            member.biometric_data = json.dumps(
-                {
-                    "template_id": template.id,
-                    "algorithm": template.algorithm,
-                    "image_hash": template.image_hash,
-                    "quality": template.quality,
-                }
-            )
-            member.save(update_fields=["biometric_data"])
-
     def _report(self, school, year, staff, students, cash_boxes):
         counts = {
             "École": School.objects.filter(name=DEMO_SCHOOL).count(),
@@ -608,7 +570,6 @@ class Command(BaseCommand):
             "Élèves": Student.objects.filter(school=school).count(),
             "Sessions": AttendanceSession.objects.filter(school=school).count(),
             "Lignes": AttendanceLine.objects.filter(session__school=school).count(),
-            "Empreintes": FingerprintTemplate.objects.filter(school=school).count(),
             "Rubriques de frais": FeeItem.objects.filter(school=school).count(),
             "Dettes": StudentDebt.objects.filter(student__school=school).count(),
             "Caisses": CashBox.objects.filter(school=school).count(),
