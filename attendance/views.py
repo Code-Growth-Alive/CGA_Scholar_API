@@ -1,11 +1,21 @@
+import base64
+import json
+import logging
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from academic.models import Staff
 from core.views import CreatedByMixin
-
-from fingerprint_reader.matching import BiometricMatcher
+from fingerprint_reader.exceptions import BackendUnavailable, BiometricError
+from fingerprint_reader.matching import BiometricMatcher, hash_image
 
 from .models import (
     AttendanceCorrection,
@@ -15,6 +25,9 @@ from .models import (
     FingerprintTemplate,
     build_attendance_report,
 )
+from .permissions import IsSchoolAdmin
+from .tenancy import is_superadmin, scope_to_user_schools, user_school_ids
+
 from .serializers import (
     AttendanceCorrectionSerializer,
     AttendanceLineSerializer,
@@ -22,6 +35,8 @@ from .serializers import (
     AttendanceSessionSerializer,
     FingerprintTemplateSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AttendanceSessionViewSet(CreatedByMixin, viewsets.ModelViewSet):
@@ -90,159 +105,281 @@ class AttendanceCorrectionViewSet(CreatedByMixin, viewsets.ModelViewSet):
 
 
 class FingerprintTemplateViewSet(CreatedByMixin, viewsets.ModelViewSet):
+    """Gestion des gabarits et opérations biométriques.
+
+    - Lecture/matching : authentifié, limité à son école.
+    - Création/modification/enrôlement/diagnostic : administrateur d'école.
+    - `template_data` n'est jamais renvoyé par l'API (write-only).
+    """
+
     queryset = FingerprintTemplate.objects.all().select_related("staff", "school")
     serializer_class = FingerprintTemplateSerializer
     filterset_fields = ["school", "staff", "algorithm", "is_active", "is_primary"]
+    permission_classes = [IsAuthenticated]
+    THROTTLE_SCOPES = {
+        "extract": "biometric_extract",
+        "match": "biometric_match",
+        "clock_in": "biometric_clock_in",
+        "enroll": "biometric_enroll",
+    }
+
+    def get_permissions(self):
+        if self.action in {
+            "create", "update", "partial_update", "destroy", "enroll", "diagnostics"
+        }:
+            return [IsSchoolAdmin()]
+        return [IsAuthenticated()]
+
+    def get_throttles(self):
+        scope = self.THROTTLE_SCOPES.get(self.action)
+        if not scope:
+            return []
+        self.throttle_scope = scope
+        return [ScopedRateThrottle()]
+
+    def get_queryset(self):
+        return scope_to_user_schools(super().get_queryset(), self.request.user)
+
+    @staticmethod
+    def _is_superadmin(user):
+        return is_superadmin(user)
 
     def perform_create(self, serializer):
-        instance = serializer.save(enrolled_by=self.request.user)
-        self._sync_user_biometric(instance)
+        serializer.save(enrolled_by=self.request.user, created_by=self.request.user)
 
-    def perform_update(self, serializer):
-        instance = serializer.save()
-        self._sync_user_biometric(instance)
+    @staticmethod
+    def _image_bytes(value):
+        if value is None:
+            return None
+        if hasattr(value, "read"):
+            return value.read()
+        if isinstance(value, str):
+            if value.startswith("data:"):
+                value = value.split(",", 1)[-1]
+            try:
+                return base64.b64decode(value, validate=True)
+            except Exception:
+                return None
+        return None
 
-    def _sync_user_biometric(self, instance):
-        try:
-            user = instance.staff
-            if not user:
-                return
-            data = {
-                "template_id": instance.id,
-                "algorithm": instance.algorithm,
-                "image_hash": instance.image_hash,
-                "quality": instance.quality,
-            }
-            import json
+    def _request_image(self, request):
+        candidates = [
+            request.FILES.get("image"),
+            request.data.get("image"),
+            request.data.get("image_data"),
+        ]
+        for candidate in candidates:
+            data = self._image_bytes(candidate)
+            if data:
+                return data
+        return None
 
-            user.biometric_data = json.dumps(data)
-            user.save(update_fields=["biometric_data"])
-        except Exception:
-            pass
+    def _probe(self, request, matcher):
+        probe = request.data.get("probe") or request.data.get("template")
+        if probe:
+            if hasattr(probe, "read"):
+                probe = probe.read()
+            if isinstance(probe, str):
+                try:
+                    return json.loads(probe)
+                except Exception:
+                    pass
+            return probe
+        image = self._request_image(request)
+        if image:
+            return matcher.extract(image)["template"]
+        return None
+
+    def _gallery(self):
+        gallery = []
+        for template in self.get_queryset().filter(
+            is_active=True, staff__is_active=True
+        ):
+            try:
+                data = template.decrypted_template_data
+            except Exception as exc:
+                logger.warning("Gabarit %s illisible: %s", template.pk, exc)
+                continue
+            gallery.append(
+                {
+                    "id": template.id,
+                    "staff_id": template.staff_id,
+                    "template_data": data,
+                }
+            )
+        return gallery
+
+    @staticmethod
+    def _error(exc):
+        if isinstance(exc, BackendUnavailable):
+            return Response(
+                {"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        if isinstance(exc, BiometricError):
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        logger.exception("Erreur biométrique inattendue")
+        return Response(
+            {"detail": "Erreur interne du module biométrique."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
     @action(detail=False, methods=["post"], url_path="extract")
     def extract(self, request):
-        """POST /attendance/fingerprints/extract/ - Extrait les minuties depuis une image."""
-        image = request.FILES.get("image") or request.data.get("image")
-        image_data = None
-        if image and hasattr(image, "read"):
-            image_data = image.read()
-        elif isinstance(image, str):
-            image_data = image.encode("utf-8")
-        else:
-            image_data = request.data.get("image_data")
-            if isinstance(image_data, str):
-                image_data = image_data.encode("utf-8")
+        """POST /attendance/fingerprints/extract/ — extrait un gabarit d'une image."""
+        image = self._request_image(request)
+        if not image:
+            return Response(
+                {"detail": "Aucune image fournie."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            return Response(BiometricMatcher().extract(image))
+        except BiometricError as exc:
+            return self._error(exc)
 
-        if not image_data:
+    @action(detail=False, methods=["post"], url_path="enroll")
+    def enroll(self, request):
+        """POST /attendance/fingerprints/enroll/ — enrôle une empreinte (admin)."""
+        staff_id = request.data.get("staff") or request.data.get("staff_id")
+        image = self._request_image(request)
+        if not staff_id:
+            return Response(
+                {"detail": "Le champ staff est requis."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not image:
             return Response(
                 {"detail": "Aucune image fournie."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        matcher = BiometricMatcher()
-        result = matcher.extract(image_data)
-        return Response(result)
-
-    @action(detail=False, methods=["post"], url_path="match")
-    def match(self, request):
-        """POST /attendance/fingerprints/match/ - Identifie un enseignant depuis une empreinte."""
-        probe = request.data.get("probe") or request.data.get("template")
-        if not probe:
+        staff_qs = Staff.objects.select_related("school")
+        if not self._is_superadmin(request.user):
+            staff_qs = staff_qs.filter(school_id__in=user_school_ids(request.user))
+        try:
+            staff = staff_qs.get(pk=staff_id)
+        except (Staff.DoesNotExist, ValueError, TypeError):
             return Response(
-                {"detail": "Sonde non fournie."},
+                {"detail": "Personnel introuvable dans votre école."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            result = BiometricMatcher().extract(image)
+        except BiometricError as exc:
+            return self._error(exc)
+
+        min_quality = int(getattr(settings, "BIOMETRIC_MIN_QUALITY", 35))
+        if result.get("quality") is not None and result["quality"] < min_quality:
+            return Response(
+                {
+                    "detail": f"Qualité insuffisante ({result['quality']}/{min_quality}).",
+                    "quality": result["quality"],
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if isinstance(probe, str):
-            try:
-                import json
+        algorithm = result.get("algorithm", FingerprintTemplate.Algorithm.OTHER)
+        if algorithm == "NBIS":
+            algorithm = FingerprintTemplate.Algorithm.MINDTCT
+        if algorithm not in FingerprintTemplate.Algorithm.values:
+            algorithm = FingerprintTemplate.Algorithm.OTHER
+        is_primary = bool(request.data.get("is_primary", True))
 
-                probe = json.loads(probe)
-            except Exception:
-                pass
+        with transaction.atomic():
+            if is_primary:
+                FingerprintTemplate.objects.filter(
+                    staff=staff, is_primary=True
+                ).update(is_primary=False)
+            template = FingerprintTemplate.objects.create(
+                school=staff.school,
+                staff=staff,
+                template_data=result["template_data"],
+                image_hash=hash_image(image),
+                algorithm=algorithm,
+                quality=result.get("quality"),
+                minutiae_count=result.get("minutiae_count"),
+                is_primary=is_primary,
+                enrolled_by=request.user,
+                created_by=request.user,
+            )
 
-        qs = FingerprintTemplate.objects.filter(is_active=True).select_related("staff")
-        gallery = [
-            {"id": t.id, "staff_id": t.staff_id, "template_data": t.template_data}
-            for t in qs
-        ]
+        template.sync_user_biometric()
+        data = self.get_serializer(template).data
+        data["backend"] = result.get("algorithm")
+        return Response(data, status=status.HTTP_201_CREATED)
 
+    @action(detail=False, methods=["post"], url_path="match")
+    def match(self, request):
+        """POST /attendance/fingerprints/match/ — identifie un enseignant."""
         matcher = BiometricMatcher()
-        result = matcher.match(probe, gallery)
-        if result.get("match") and result.get("staff_id"):
-            staff_id = result["staff_id"]
-            try:
-                from academic.models import Staff
+        try:
+            probe = self._probe(request, matcher)
+        except BiometricError as exc:
+            return self._error(exc)
+        if not probe:
+            return Response(
+                {"detail": "Sonde ou image non fournie."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-                staff = Staff.objects.select_related("school").get(pk=staff_id)
-                result["staff"] = {"id": staff.id, "name": str(staff), "employee_number": getattr(staff, "employee_number", None)}
-            except Exception:
-                pass
+        result = matcher.match(probe, self._gallery())
+        if result.get("match") and result.get("staff_id"):
+            staff_qs = Staff.objects.select_related("school")
+            if not self._is_superadmin(request.user):
+                staff_qs = staff_qs.filter(
+                    school_id__in=user_school_ids(request.user)
+                )
+            staff = staff_qs.filter(pk=result["staff_id"]).first()
+            if staff:
+                result["staff"] = {
+                    "id": staff.id,
+                    "name": str(staff),
+                    "employee_number": getattr(staff, "employee_number", None),
+                }
         return Response(result)
 
     @action(detail=False, methods=["post"], url_path="clock-in")
     def clock_in(self, request):
-        """POST /attendance/fingerprints/clock-in/ - Pointe avec empreinte digitale."""
-        probe = request.data.get("probe") or request.data.get("template")
+        """POST /attendance/fingerprints/clock-in/ — pointe avec une empreinte."""
+        matcher = BiometricMatcher()
+        try:
+            probe = self._probe(request, matcher)
+        except BiometricError as exc:
+            return self._error(exc)
         if not probe:
             return Response(
-                {"detail": "Sonde non fournie."},
+                {"detail": "Sonde ou image non fournie."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if isinstance(probe, str):
-            try:
-                import json
-
-                probe = json.loads(probe)
-            except Exception:
-                pass
-
-        qs = FingerprintTemplate.objects.filter(is_active=True).select_related("staff")
-        gallery = [
-            {"id": t.id, "staff_id": t.staff_id, "template_data": t.template_data}
-            for t in qs
-        ]
-
-        matcher = BiometricMatcher()
-        result = matcher.match(probe, gallery)
+        result = matcher.match(probe, self._gallery())
         if not result.get("match") or not result.get("staff_id"):
             return Response(
                 {"detail": "Aucune correspondance trouvée."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        staff_id = result["staff_id"]
-        from academic.models import Staff
-        from django.utils import timezone
-
+        staff_qs = Staff.objects.select_related("school")
+        if not self._is_superadmin(request.user):
+            staff_qs = staff_qs.filter(school_id__in=user_school_ids(request.user))
         try:
-            staff = Staff.objects.get(pk=staff_id)
+            staff = staff_qs.get(pk=result["staff_id"])
         except Staff.DoesNotExist:
             return Response(
                 {"detail": "Personnel introuvable."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # Find or create today's session for staff's direction(s)
         today = timezone.localdate()
-        from .models import AttendanceSession
-
-        session = AttendanceSession.objects.filter(
-            school_id=getattr(staff, "school_id", None),
+        sessions = AttendanceSession.objects.filter(
+            school_id=staff.school_id,
             date=today,
             status=AttendanceSession.Status.OPEN,
-        ).first()
-
-        if not session:
-            # Try to find any open session today for school's directions
-            session = AttendanceSession.objects.filter(
-                school_id=getattr(staff, "school_id", None),
-                date=today,
-                status=AttendanceSession.Status.OPEN,
-            ).order_by("id").first()
-
+        )
+        if staff.direction_id:
+            sessions = sessions.filter(direction_id=staff.direction_id)
+        session = sessions.order_by("id").first()
         if not session:
             return Response(
                 {"detail": "Aucune séance de présence ouverte aujourd'hui."},
@@ -258,26 +395,22 @@ class FingerprintTemplateViewSet(CreatedByMixin, viewsets.ModelViewSet):
             line.status = AttendanceLine.Status.PRESENT
             line.save(update_fields=["status"])
 
-        # Lier au champ biometric_data utilisateur
-        try:
-            tpl = FingerprintTemplate.objects.filter(staff=staff, is_active=True).order_by("-is_primary", "-enrolled_at").first()
-            if tpl:
-                import json
-
-                staff.biometric_data = json.dumps({
-                    "template_id": tpl.id,
-                    "algorithm": tpl.algorithm,
-                    "image_hash": tpl.image_hash,
-                    "quality": tpl.quality,
-                    "source": "attendance_clock_in",
-                })
-                staff.save(update_fields=["biometric_data"])
-        except Exception:
-            pass
-
         return Response(
-            {"staff_id": staff_id, "staff": str(staff), "session": session.id, "status": line.status, "created": created}
+            {
+                "staff_id": staff.id,
+                "staff": str(staff),
+                "session": session.id,
+                "status": line.status,
+                "created": created,
+                "score": result.get("score"),
+                "backend": result.get("backend"),
+            }
         )
+
+    @action(detail=False, methods=["get"], url_path="diagnostics")
+    def diagnostics(self, request):
+        """GET /attendance/fingerprints/diagnostics/ — état des moteurs (admin)."""
+        return Response(BiometricMatcher().describe())
 
 
 class AttendanceReportView(APIView):
