@@ -12,3 +12,4 @@
 [x] Biométrie de présence — modèles FingerprintTemplate + endpoints extract/match/clock-in, matcher MINDTCT → FingerNet → afis → built-in, liaison User.biometric_data
 [x] Données de démonstration — `python manage.py seed_demo [--reset]` (15 comptes, mot de passe `password@2026`), documentation `docs/DEMO_DATA.md`, tests d'idempotence et de connexion
 [x] Tableau de bord super administrateur — routes `/api/dashboard/super-admin/` (overview, schools, users, subscriptions, activity), permission `IsSuperAdmin`, filtres `school`/`days`, tests dédiés
+[x] Durcissement biométrie pour déploiement — moteur SIFT intégré, NBIS CLI optionnel, chiffrement Fernet, `template_data` write-only, portée multi-écoles, permissions admin, throttling, endpoint `enroll`/`diagnostics`, doc `docs/BIOMETRICS.md`, 94/94 tests OK

@@ -62,7 +62,7 @@ Les e-mails suivent le modèle `<utilisateur>@cgascholar.local` (sauf `admin@cga
 | Fiches de paie | 3 | Période 2026-10, brouillon |
 | Sessions de présence | 20 | 10 jours ouvrés × 2 directions |
 | Lignes de présence | ~40 | Présent / absent / en retard |
-| Empreintes (gabarits) | 3 | Une par enseignant, algorithme `BUILTIN` |
+| Empreintes (démo) | 3 | Hash factice, mode `BIOMETRIC_DEMO_MODE=True` requis |
 
 ## 4. Exemples d'API
 
@@ -123,24 +123,43 @@ curl http://localhost:8000/api/attendance/reports/?group_by=week \
 
 ### Biométrie (empreinte)
 
-Les gabarits de démonstration sont des empreintes factices `BUILTIN`
-(hash déterministe de l'utilisateur). Ils servent à tester le flux sans
-lecteur physique.
+Les gabarits de démonstration sont des hash factices. Le fallback par hash
+n'est actif qu'avec `BIOMETRIC_DEMO_MODE=True` :
 
 ```bash
-# Gabarits d'un enseignant
+BIOMETRIC_DEMO_MODE=True python manage.py runserver
+```
+
+Sans ce mode, enrôlez une vraie image avec `enroll/`. Le moteur intégré
+(SIFT) fonctionne sans dépendance externe ; NBIS/FingerNet sont détectés
+automatiquement s'ils sont installés.
+
+```bash
+# Gabarits d'un enseignant (template_data n'est jamais renvoyé)
 curl "http://localhost:8000/api/attendance/fingerprints/?staff=<id>" \
   -H "Authorization: Bearer $TOKEN"
 
-# Pointage par empreinte (sonde = gabarit JSON)
+# Enrôlement (admin école) avec une image
+curl -X POST http://localhost:8000/api/attendance/fingerprints/enroll/ \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "staff=<id>" -F "image=@empreinte.png"
+
+# Pointage par image
+curl -X POST http://localhost:8000/api/attendance/fingerprints/clock-in/ \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "image=@empreinte.png"
+
+# Pointage par hash (mode démo)
 curl -X POST http://localhost:8000/api/attendance/fingerprints/clock-in/ \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"probe": "{\"hash\": \"<image_hash du gabarit>\"}"}'
+
+# État des moteurs (admin)
+curl http://localhost:8000/api/attendance/fingerprints/diagnostics/ \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
-La correspondance est testée dans l'ordre : **NBIS MINDTCT → FingerNet → afis
-→ built-in**. Si aucun outil externe n'est installé, le fallback intégré est
-utilisé (hash), ce qui suffit pour la démonstration.
+Voir `docs/BIOMETRICS.md` pour le déploiement, le chiffrement et les seuils.
 
 ### Tableau de bord super administrateur
 
