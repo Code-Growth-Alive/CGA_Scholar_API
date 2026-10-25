@@ -4,7 +4,8 @@ Ordre de priorité automatique :
     NBIS MINDTCT (CLI) → module `mindtct` → FingerNet → afis → intégré (SIFT)
 
 Le fallback par hash n'est utilisé qu'en mode démonstration explicite
-(`BIOMETRIC_DEMO_MODE=True`) car il ne réalise pas de vraie biométrie.
+(`demo_mode=True` dans la configuration) car il ne réalise pas de vraie
+biométrie.
 """
 import hashlib
 import importlib
@@ -16,20 +17,26 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from django.conf import settings
-
 from . import processing
 from .exceptions import BackendUnavailable, BiometricError, InvalidImage, TemplateError
 
 logger = logging.getLogger(__name__)
 
-
-def _setting(name, default=None):
-    return getattr(settings, name, default)
+DEFAULT_CONFIG = {
+    "backend": "auto",
+    "match_threshold": 0.30,
+    "nbis_threshold": 40,
+    "min_quality": 35,
+    "max_image_bytes": 5 * 1024 * 1024,
+    "demo_mode": False,
+}
 
 
 class Backend:
     name = "base"
+
+    def __init__(self, config=None):
+        self.config = {**DEFAULT_CONFIG, **(config or {})}
 
     def available(self):
         return False
@@ -46,6 +53,9 @@ class NBISBackend(Backend):
 
     name = "NBIS"
     TIMEOUT = 15
+
+    def __init__(self, config=None):
+        super().__init__(config)
 
     def available(self):
         return bool(shutil.which("mindtct") and shutil.which("bozorth3"))
@@ -120,7 +130,7 @@ class NBISBackend(Backend):
                 if token.isdigit()
             ]
             raw = max(scores) if scores else 0
-            threshold = int(_setting("BIOMETRIC_NBIS_THRESHOLD", 40))
+            threshold = int(self.config["nbis_threshold"])
             return {
                 "score": round(min(raw / 100.0, 1.0), 4),
                 "matches": raw,
@@ -132,7 +142,8 @@ class NBISBackend(Backend):
 class PythonModuleBackend(Backend):
     """Adaptateur best-effort pour paquets Python (`mindtct`, `fingernet`, `afis`)."""
 
-    def __init__(self, name, module_name):
+    def __init__(self, name, module_name, config=None):
+        super().__init__(config)
         self.name = name
         self.module_name = module_name
         self._module = None
@@ -203,6 +214,9 @@ class BuiltinBackend(Backend):
 
     name = "BUILTIN"
 
+    def __init__(self, config=None):
+        super().__init__(config)
+
     def available(self):
         return processing.dependencies_available()
 
@@ -214,7 +228,7 @@ class BuiltinBackend(Backend):
         score, matches = processing.match_templates(probe, gallery)
         if score is None:
             return None, 0
-        threshold = float(_setting("BIOMETRIC_MATCH_THRESHOLD", 0.30))
+        threshold = float(self.config["match_threshold"])
         return {
             "score": score,
             "matches": matches,
@@ -226,15 +240,16 @@ class BuiltinBackend(Backend):
 class BiometricMatcher:
     """Point d'entrée unique : extraction puis comparaison multi-backends."""
 
-    def __init__(self, backend=None):
-        self.configured = backend or _setting("BIOMETRIC_BACKEND", "auto")
-        self.nbis = NBISBackend()
+    def __init__(self, backend=None, config=None):
+        self.config = {**DEFAULT_CONFIG, **(config or {})}
+        self.configured = backend or self.config["backend"]
+        self.nbis = NBISBackend(self.config)
         self.modules = [
-            PythonModuleBackend("MINDTCT", "mindtct"),
-            PythonModuleBackend("FINGERNET", "fingernet"),
-            PythonModuleBackend("AFIS", "afis"),
+            PythonModuleBackend("MINDTCT", "mindtct", self.config),
+            PythonModuleBackend("FINGERNET", "fingernet", self.config),
+            PythonModuleBackend("AFIS", "afis", self.config),
         ]
-        self.builtin = BuiltinBackend()
+        self.builtin = BuiltinBackend(self.config)
 
     # ------------------------------------------------------------------
     # Détection / diagnostic
@@ -245,7 +260,7 @@ class BiometricMatcher:
         for backend in self.modules:
             result[backend.name] = backend.available()
         result["BUILTIN"] = self.builtin.available()
-        result["HASH_DEMO"] = bool(_setting("BIOMETRIC_DEMO_MODE", False))
+        result["HASH_DEMO"] = bool(self.config["demo_mode"])
         return result
 
     def _ordered(self):
@@ -264,17 +279,14 @@ class BiometricMatcher:
         return [self.nbis, *self.modules, self.builtin]
 
     def describe(self):
-        from .security import encryption_enabled
-
         return {
             "configured_backend": self.configured,
-            "demo_mode": bool(_setting("BIOMETRIC_DEMO_MODE", False)),
-            "encryption_enabled": encryption_enabled(),
+            "demo_mode": bool(self.config["demo_mode"]),
             "backends": self.backends(),
             "thresholds": {
-                "builtin": float(_setting("BIOMETRIC_MATCH_THRESHOLD", 0.30)),
-                "nbis": int(_setting("BIOMETRIC_NBIS_THRESHOLD", 40)),
-                "min_quality": int(_setting("BIOMETRIC_MIN_QUALITY", 35)),
+                "builtin": float(self.config["match_threshold"]),
+                "nbis": int(self.config["nbis_threshold"]),
+                "min_quality": int(self.config["min_quality"]),
             },
         }
 
@@ -283,7 +295,7 @@ class BiometricMatcher:
     # ------------------------------------------------------------------
 
     def extract(self, image_bytes):
-        max_bytes = int(_setting("BIOMETRIC_MAX_IMAGE_BYTES", 5 * 1024 * 1024))
+        max_bytes = int(self.config["max_image_bytes"])
         if len(image_bytes or b"") > max_bytes:
             raise InvalidImage(
                 f"Image trop volumineuse (max {max_bytes // (1024 * 1024)} Mo)."
@@ -366,7 +378,7 @@ class BiometricMatcher:
         return None
 
     def _demo_hash(self, probe, gallery):
-        if not _setting("BIOMETRIC_DEMO_MODE", False):
+        if not self.config["demo_mode"]:
             return None
         probe_hash = self._hash_of(probe)
         gallery_hash = self._hash_of(gallery)
