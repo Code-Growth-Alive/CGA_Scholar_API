@@ -1,4 +1,18 @@
-from .matching import BiometricMatcher
+from .exceptions import BackendUnavailable, BiometricError, InvalidImage, TemplateError
+from .matching import BiometricMatcher, hash_image
 from .processing import extract_features, match_fingerprint
+from .security import decrypt_template, encrypt_template, encryption_enabled
 
-__all__ = ["BiometricMatcher", "extract_features", "match_fingerprint"]
+__all__ = [
+    "BackendUnavailable",
+    "BiometricError",
+    "BiometricMatcher",
+    "InvalidImage",
+    "TemplateError",
+    "decrypt_template",
+    "encrypt_template",
+    "encryption_enabled",
+    "extract_features",
+    "hash_image",
+    "match_fingerprint",
+]

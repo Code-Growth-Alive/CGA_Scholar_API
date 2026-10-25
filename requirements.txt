@@ -6,6 +6,8 @@ drf-spectacular>=0.27
 Pillow>=10.0
 
 # Biométrie / empreintes
-opencv-python>=4.8
+opencv-python-headless>=4.8
 numpy>=1.24
-scikit-image>=0.22
+cryptography>=42.0
+
+# NBIS (mindtct/bozorth3) est optionnel et doit être installé séparément.

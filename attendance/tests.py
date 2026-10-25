@@ -2,8 +2,9 @@ import re
 from datetime import date
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from academic.models import Direction, Staff
 from saas.models import School, SchoolYear, User
@@ -19,8 +20,12 @@ from .models import (
 
 class AttendanceFixture(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user("sup", password="x", role=User.Role.SUPERVISOR)
         self.school = School.objects.create(name="L'Amitié")
+        self.user = Staff.objects.create_user(
+            "sup", password="x", role=User.Role.SUPERVISOR,
+            school=self.school, employee_number="E0",
+            staff_type=Staff.StaffType.ADMIN,
+        )
         self.year = SchoolYear.objects.create(
             school=self.school, name="2026-2027",
             start_date=date(2026, 9, 1), end_date=date(2027, 6, 30), is_active=True,
@@ -176,6 +181,7 @@ class ReportTests(AttendanceFixture):
         self.assertTrue(all(len(b["staff"]) == 1 for b in report))
 
 
+@override_settings(BIOMETRIC_DEMO_MODE=True)
 class FingerprintApiTests(AttendanceFixture):
     def setUp(self):
         super().setUp()

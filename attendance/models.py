@@ -49,6 +49,44 @@ class FingerprintTemplate(SchoolScopedModel):
     def __str__(self):
         return f"Empreinte {self.staff} ({self.algorithm})"
 
+    def clean(self):
+        if self.staff_id and self.school_id and self.staff.school_id != self.school_id:
+            raise ValidationError(
+                "Le personnel et le gabarit doivent appartenir à la même école."
+            )
+
+    def save(self, *args, **kwargs):
+        from fingerprint_reader.security import encrypt_template
+
+        if self.template_data:
+            self.template_data = encrypt_template(self.template_data)
+        super().save(*args, **kwargs)
+
+    @property
+    def decrypted_template_data(self):
+        from fingerprint_reader.security import decrypt_template
+
+        return decrypt_template(self.template_data)
+
+    def sync_user_biometric(self):
+        """Met à jour le résumé biométrique de l'utilisateur Staff associé."""
+        import json
+
+        from academic.models import Staff
+
+        if not self.staff_id:
+            return
+        Staff.objects.filter(pk=self.staff_id).update(
+            biometric_data=json.dumps(
+                {
+                    "template_id": self.id,
+                    "algorithm": self.algorithm,
+                    "image_hash": self.image_hash,
+                    "quality": self.quality,
+                }
+            )
+        )
+
 
 class AttendanceSession(SchoolScopedModel):
     """Une séance par direction par jour, ouverte par le superviseur."""
