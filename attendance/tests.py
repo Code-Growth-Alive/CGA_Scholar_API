@@ -174,3 +174,52 @@ class ReportTests(AttendanceFixture):
         )
         self.assertEqual([b["period"] for b in report], ["2026-10", "2026-11"])
         self.assertTrue(all(len(b["staff"]) == 1 for b in report))
+
+
+class FingerprintApiTests(AttendanceFixture):
+    def setUp(self):
+        super().setUp()
+        import json
+        from rest_framework.test import APIClient
+
+        from .models import FingerprintTemplate
+
+        self.hash = "abc123def456"
+        self.template = FingerprintTemplate.objects.create(
+            school=self.school,
+            staff=self.teacher,
+            template_data=json.dumps({"hash": self.hash}),
+            image_hash=self.hash,
+            algorithm=FingerprintTemplate.Algorithm.BUILTIN,
+            is_primary=True,
+        )
+        self.api = APIClient()
+        resp = self.api.post(
+            "/api/auth/login/", {"username": "sup", "password": "x"}, format="json"
+        )
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {resp.data['access']}")
+
+    def test_match_returns_staff_not_template_id(self):
+        import json
+
+        resp = self.api.post(
+            "/api/attendance/fingerprints/match/",
+            {"probe": json.dumps({"hash": self.hash})},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertTrue(resp.data["match"])
+        self.assertEqual(resp.data["staff_id"], self.teacher.id)
+
+    def test_match_unknown_probe(self):
+        resp = self.api.post(
+            "/api/attendance/fingerprints/match/",
+            {"probe": '{"hash": "inconnu"}'},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.data["match"])
+
+    def test_extract_requires_image(self):
+        resp = self.api.post("/api/attendance/fingerprints/extract/", {}, format="json")
+        self.assertEqual(resp.status_code, 400)

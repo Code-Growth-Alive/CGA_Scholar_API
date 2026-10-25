@@ -91,27 +91,35 @@ class BiometricMatcher:
                 logger.warning(f"afis match failed: {e}")
         return self._match_builtin(probe, gallery)
 
+    def _hash_of(self, value):
+        """Extrait un hash depuis un dict, une chaîne JSON ou un gabarit imbriqué."""
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except Exception:
+                return value
+        if isinstance(value, dict):
+            if value.get("hash"):
+                return value["hash"]
+            for key in ("minutiae", "template_data"):
+                if key in value:
+                    found = self._hash_of(value[key])
+                    if found:
+                        return found
+        return None
+
     def _match_builtin(self, probe, gallery):
         # Simple hash comparison as last resort
-        p = probe.get("minutiae", {}).get("hash") if isinstance(probe.get("minutiae"), dict) else None
-        if p is None and isinstance(probe, str):
-            p = probe
+        probe_hash = self._hash_of(probe)
         best_score = 0
         best_id = None
-        for item in gallery:
-            g = item.get("template_data") or item.get("minutiae")
-            if isinstance(g, str):
-                try:
-                    g_obj = json.loads(g)
-                    gh = g_obj.get("hash")
-                except Exception:
-                    gh = g
-            elif isinstance(g, dict):
-                gh = g.get("hash")
-            else:
-                gh = None
-            if gh and gh == p:
-                best_score = 1.0
-                best_id = item.get("id") or item.get("staff_id")
-                break
+        if probe_hash:
+            for item in gallery:
+                gallery_hash = self._hash_of(
+                    item.get("template_data") or item.get("minutiae")
+                )
+                if gallery_hash and gallery_hash == probe_hash:
+                    best_score = 1.0
+                    best_id = item.get("staff_id") or item.get("id")
+                    break
         return {"score": best_score, "match": best_score >= 0.99, "staff_id": best_id}
