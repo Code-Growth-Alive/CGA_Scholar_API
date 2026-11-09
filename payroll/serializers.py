@@ -40,4 +40,4 @@ class PayslipSerializer(serializers.ModelSerializer):
             "advance_recovered", "net", "currency", "status", "number",
             "transaction", "lines", "created_at", "updated_at",
         ]
-        read_only_fields = ["net", "number", "transaction"]
+        read_only_fields = ["net", "number", "transaction", "status"]

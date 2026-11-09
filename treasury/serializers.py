@@ -55,7 +55,9 @@ class TransactionSerializer(serializers.ModelSerializer):
             "payroll_ref", "status", "reversal_of", "idempotency_key",
             "approved_by", "posted_at", "created_at", "updated_at",
         ]
-        read_only_fields = ["number", "approved_by", "posted_at"]
+        read_only_fields = [
+            "number", "status", "approved_by", "reversal_of", "posted_at",
+        ]
 
 
 class AttachmentSerializer(serializers.ModelSerializer):

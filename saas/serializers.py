@@ -85,6 +85,16 @@ class LoginSerializer(serializers.Serializer):
         refresh["role"] = user.role
         refresh["email"] = user.email
         refresh["name"] = user.get_full_name()
+        if user.role != User.Role.CGA_ADMIN and not user.is_superuser:
+            from core.models import AuditLog
+            AuditLog.objects.create(
+                user=user,
+                school=None,
+                action="login",
+                entity="User",
+                entity_id=str(user.pk),
+                after={"role": user.role},
+            )
         return {
             "refresh": str(refresh),
             "access": str(refresh.access_token),
@@ -229,10 +239,8 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name", "role",
-            "phone", "sexe", "address", "is_active", "failed_attempts",
-            "locked_until", "password",
+            "phone", "sexe", "address", "is_active", "password",
         ]
-        read_only_fields = ["failed_attempts", "locked_until"]
 
     def create(self, validated_data):
         validated_data.pop("created_by", None)  # L'utilisateur n'a pas de champ created_by
@@ -261,13 +269,31 @@ class LogoutSerializer(serializers.Serializer):
 
 
 class MeSerializer(serializers.ModelSerializer):
+    schools = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name", "role",
             "phone", "sexe", "address", "is_active",
+            "schools",
         ]
         read_only_fields = ["id", "username", "role", "is_active"]
+
+    def get_schools(self, obj):
+        memberships = obj.school_memberships.select_related(
+            "school", "direction", "cash_box"
+        )
+        return [
+            {
+                "school": membership.school_id,
+                "school_name": membership.school.name,
+                "direction": membership.direction_id,
+                "cash_box": membership.cash_box_id,
+                "is_primary": membership.is_primary,
+            }
+            for membership in memberships
+        ]
 
 
 class PlanSerializer(serializers.ModelSerializer):
@@ -285,12 +311,15 @@ class FeatureSerializer(serializers.ModelSerializer):
 
 
 class SchoolSerializer(serializers.ModelSerializer):
-    owner_name = serializers.CharField(source="get_owner_name", read_only=True)
+    owner_name = serializers.SerializerMethodField()
+
+    def get_owner_name(self, obj):
+        return obj.owner.get_full_name() if obj.owner else None
 
     class Meta:
         model = School
         fields = [
-            "id", "name", "legal_name", "logo", "address", "phone", "website",
+            "id", "name", "legal_name", "logo", "address", "phone", "email", "website",
             "approval_number", "active_currencies", "owner", "owner_name",
             "is_active", "created_at", "updated_at",
         ]

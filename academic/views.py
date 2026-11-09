@@ -1,6 +1,6 @@
 from rest_framework import viewsets
 
-from core.views import CreatedByMixin
+from core.views import CreatedByMixin, SchoolScopedViewSetMixin
 
 from .models import (
     Assignment,
@@ -20,35 +20,44 @@ from .serializers import (
 )
 
 
-class DirectionViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class DirectionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "supervisor"}
     queryset = Direction.objects.all()
     serializer_class = DirectionSerializer
     filterset_fields = ["school", "code"]
     search_fields = ["name"]
 
 
-class ClassViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class ClassViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "supervisor"}
+    school_lookup = "direction__school"
     queryset = Class.objects.all().select_related("direction")
     serializer_class = ClassSerializer
     filterset_fields = ["direction", "level"]
     search_fields = ["name", "option"]
 
 
-class StaffViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class StaffViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "supervisor"}
     queryset = Staff.objects.all().select_related("school", "direction")
     serializer_class = StaffSerializer
     filterset_fields = ["school", "direction", "staff_type", "is_active"]
     search_fields = ["username", "first_name", "last_name", "employee_number"]
 
 
-class StudentViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class StudentViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "supervisor"}
     queryset = Student.objects.all().select_related("school")
     serializer_class = StudentSerializer
     filterset_fields = ["school", "is_active"]
     search_fields = ["username", "first_name", "last_name", "matricule"]
 
 
-class StudentClassHistoryViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class StudentClassHistoryViewSet(
+    SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet
+):
+    allowed_roles = {"promoter", "director", "supervisor"}
+    school_lookup = "school_year__school"
     queryset = StudentClassHistory.objects.all().select_related(
         "student", "school_class", "school_year"
     )
@@ -56,7 +65,9 @@ class StudentClassHistoryViewSet(CreatedByMixin, viewsets.ModelViewSet):
     filterset_fields = ["student", "school_class", "school_year"]
 
 
-class AssignmentViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class AssignmentViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "supervisor"}
+    school_lookup = "school_year__school"
     """GET /assignments?staff=&class=&year= — matrice enseignant ↔ classe/matière."""
 
     queryset = Assignment.objects.all().select_related(

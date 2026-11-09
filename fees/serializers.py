@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import FeeItem, FeeScale, Installment, StudentDebt
+from core.validation import validate_school_year_open
 
 
 class FeeItemSerializer(serializers.ModelSerializer):
@@ -28,6 +29,12 @@ class FeeScaleSerializer(serializers.ModelSerializer):
             "amount", "currency", "installments",
         ]
 
+    def validate(self, attrs):
+        validate_school_year_open(
+            attrs.get("school_year") or getattr(self.instance, "school_year", None)
+        )
+        return attrs
+
 
 class StudentDebtSerializer(serializers.ModelSerializer):
     solvency_status = serializers.CharField(read_only=True)
@@ -43,3 +50,9 @@ class StudentDebtSerializer(serializers.ModelSerializer):
             "created_at", "updated_at",
         ]
         read_only_fields = ["discount_approved_by"]
+
+    def validate(self, attrs):
+        validate_school_year_open(
+            attrs.get("school_year") or getattr(self.instance, "school_year", None)
+        )
+        return attrs

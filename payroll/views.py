@@ -4,7 +4,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from core.views import CreatedByMixin
+from core.views import CreatedByMixin, SchoolScopedViewSetMixin
 from treasury.models import Transaction
 
 from .models import Payslip, PayslipLine, SalaryAdvance, SalaryContract
@@ -16,19 +16,22 @@ from .serializers import (
 )
 
 
-class SalaryContractViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class SalaryContractViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "accountant"}
     queryset = SalaryContract.objects.all().select_related("staff")
     serializer_class = SalaryContractSerializer
     filterset_fields = ["school", "staff", "currency", "is_active"]
 
 
-class SalaryAdvanceViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class SalaryAdvanceViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "accountant"}
     queryset = SalaryAdvance.objects.all().select_related("staff", "transaction")
     serializer_class = SalaryAdvanceSerializer
     filterset_fields = ["staff", "currency", "recovery_plan"]
 
 
-class PayslipViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class PayslipViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "accountant"}
     queryset = Payslip.objects.all().select_related("staff").prefetch_related("lines")
     serializer_class = PayslipSerializer
     filterset_fields = ["staff", "period", "status", "currency"]
@@ -88,7 +91,9 @@ class PayslipViewSet(CreatedByMixin, viewsets.ModelViewSet):
         return Response(PayslipSerializer(payslip).data)
 
 
-class PayslipLineViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class PayslipLineViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "accountant"}
+    school_lookup = "payslip__school"
     queryset = PayslipLine.objects.all().select_related("payslip")
     serializer_class = PayslipLineSerializer
     filterset_fields = ["payslip", "type"]

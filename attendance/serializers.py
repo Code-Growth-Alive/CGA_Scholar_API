@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import AttendanceCorrection, AttendanceLine, AttendanceSession
+from core.validation import validate_school_year_open
 
 
 class AttendanceLineSerializer(serializers.ModelSerializer):
@@ -24,6 +25,13 @@ class AttendanceSessionSerializer(serializers.ModelSerializer):
             "opened_by", "validated_at", "validated_by", "holiday_override",
             "lines", "created_at", "updated_at",
         ]
+        read_only_fields = ["status", "opened_by", "validated_at", "validated_by"]
+
+    def validate(self, attrs):
+        validate_school_year_open(
+            attrs.get("school_year") or getattr(self.instance, "school_year", None)
+        )
+        return attrs
 
 
 class AttendanceCorrectionSerializer(serializers.ModelSerializer):
@@ -33,6 +41,7 @@ class AttendanceCorrectionSerializer(serializers.ModelSerializer):
             "id", "line", "old_status", "new_status", "reason",
             "corrected_by", "corrected_at",
         ]
+        read_only_fields = ["corrected_by", "corrected_at"]
 
 
 class AttendanceStaffSummarySerializer(serializers.Serializer):

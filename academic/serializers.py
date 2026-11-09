@@ -9,6 +9,7 @@ from .models import (
     Student,
     StudentClassHistory,
 )
+from core.validation import validate_school_year_open
 
 User = get_user_model()
 
@@ -107,6 +108,12 @@ class StudentClassHistorySerializer(serializers.ModelSerializer):
             "id", "student", "school_class", "school_year",
             "start_date", "end_date",
         ]
+
+    def validate(self, attrs):
+        validate_school_year_open(
+            attrs.get("school_year") or getattr(self.instance, "school_year", None)
+        )
+        return attrs
 
 
 class AssignmentSerializer(serializers.ModelSerializer):

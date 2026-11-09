@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.views import CreatedByMixin
+from core.views import CreatedByMixin, SchoolScopedViewSetMixin
 
 from .models import (
     AttendanceCorrection,
@@ -20,7 +20,10 @@ from .serializers import (
 )
 
 
-class AttendanceSessionViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class AttendanceSessionViewSet(
+    SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet
+):
+    allowed_roles = {"promoter", "director", "supervisor"}
     queryset = AttendanceSession.objects.all().select_related(
         "direction", "school_year", "school"
     )
@@ -62,7 +65,9 @@ class AttendanceSessionViewSet(CreatedByMixin, viewsets.ModelViewSet):
         return Response({"status": session.status})
 
 
-class AttendanceLineViewSet(viewsets.ModelViewSet):
+class AttendanceLineViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "supervisor"}
+    school_lookup = "session__school"
     """Mises à jour groupées des lignes ; bloquées sur les séances validées par le modèle."""
 
     queryset = AttendanceLine.objects.all().select_related("session", "staff")
@@ -73,7 +78,11 @@ class AttendanceLineViewSet(viewsets.ModelViewSet):
         serializer.save()
 
 
-class AttendanceCorrectionViewSet(CreatedByMixin, viewsets.ModelViewSet):
+class AttendanceCorrectionViewSet(
+    SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet
+):
+    allowed_roles = {"promoter", "director", "supervisor"}
+    school_lookup = "line__session__school"
     queryset = AttendanceCorrection.objects.all().select_related("line")
     serializer_class = AttendanceCorrectionSerializer
     filterset_fields = ["line"]

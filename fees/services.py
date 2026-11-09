@@ -7,6 +7,11 @@ def generate_debts_for_year(school_year):
     Idempotente : les lignes (élève, rubrique, année) existantes sont laissées
     intactes. Retourne le nombre de dettes nouvellement créées.
     """
+    from django.utils import timezone
+
+    if school_year.end_date < timezone.localdate():
+        raise ValueError("Une année scolaire clôturée ne peut plus générer de dettes.")
+
     from academic.models import StudentClassHistory
 
     enrollments = StudentClassHistory.objects.filter(

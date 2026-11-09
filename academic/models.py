@@ -120,7 +120,13 @@ class StudentClassHistory(models.Model):
     end_date = models.DateField(null=True, blank=True)
 
     class Meta:
-        unique_together = ["student", "school_year"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "school_year"],
+                condition=models.Q(end_date__isnull=True),
+                name="one_current_enrollment_per_year",
+            ),
+        ]
         ordering = ["-start_date"]
         verbose_name = "historique de classe de l'élève"
         verbose_name_plural = "historiques de classes de l'élève"

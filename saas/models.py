@@ -70,7 +70,32 @@ class User(AbstractUser):
             self.locked_until and self.locked_until > timezone.now()
         )
 
-    
+
+class UserSchoolMembership(models.Model):
+    """Établissement et périmètre opérationnel d'un compte utilisateur."""
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="school_memberships"
+    )
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="user_memberships"
+    )
+    direction = models.ForeignKey(
+        "academic.Direction", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="user_memberships",
+    )
+    cash_box = models.ForeignKey(
+        "treasury.CashBox", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="user_memberships",
+    )
+    is_primary = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "school"], name="unique_user_school_membership"
+            ),
+        ]
 
 
 class School(TimeStampedModel):
@@ -80,6 +105,7 @@ class School(TimeStampedModel):
     address = models.CharField(max_length=255, null=True, blank=True)
     phone = models.CharField(max_length=20, null=True, blank=True)
     website = models.URLField(null=True, blank=True)
+    email = models.EmailField(null=True, blank=True)
     approval_number = models.CharField(max_length=50, null=True, blank=True)
     active_currencies = models.JSONField(default=list)  # ex. ["USD", "CDF"]
     owner = models.ForeignKey(
@@ -119,7 +145,15 @@ class SchoolYear(SchoolScopedModel):
     is_active = models.BooleanField(default=False)
 
     class Meta:
-        unique_together = ["school", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school"], condition=models.Q(is_active=True),
+                name="one_active_school_year_per_school",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "name"], name="unique_school_year_name",
+            ),
+        ]
         ordering = ["-start_date"]
         verbose_name = "année scolaire"
         verbose_name_plural = "années scolaires"
