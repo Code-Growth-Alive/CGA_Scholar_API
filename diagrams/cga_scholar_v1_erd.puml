@@ -18,6 +18,7 @@ package "SaaS and tenancy" #F1EFE8 {
     --
     legal_name : string
     logo : string
+    email : string
     active_currencies : string
   }
   entity "user" as user {
@@ -25,7 +26,17 @@ package "SaaS and tenancy" #F1EFE8 {
     --
     username : string
     role : string
+    failed_attempts : int
+    locked_until : datetime
+  }
+  entity "user_school_membership" as membership {
+    *id : int <<PK>>
+    --
+    user_id : int <<FK>>
+    school_id : int <<FK>>
+    direction_id : int <<FK>>
     cash_box_id : int <<FK>>
+    is_primary : boolean
   }
   entity "plan" as plan {
     *id : int <<PK>>
@@ -97,7 +108,6 @@ package "Academic structure and people" #EEEDFE {
     --
     student_number : string
     last_name : string
-    class_id : int <<FK>>
     is_active : boolean
   }
 }
@@ -107,9 +117,11 @@ package "Attendance" #E1F5EE {
   entity "attendance_session" as session {
     *id : int <<PK>>
     --
-    section_id : int <<FK>>
+    direction_id : int <<FK>>
+    school_year_id : int <<FK>>
     date : date
     status : string
+    validated_by : int <<FK>>
   }
   entity "attendance_line" as line {
     *id : int <<PK>>
@@ -134,6 +146,7 @@ package "Fees" #FAEEDA {
     --
     fee_item_id : int <<FK>>
     class_id : int <<FK>>
+    school_year_id : int <<FK>>
     amount : decimal
     currency : string
   }
@@ -150,6 +163,7 @@ package "Fees" #FAEEDA {
     --
     student_id : int <<FK>>
     fee_item_id : int <<FK>>
+    school_year_id : int <<FK>>
     amount_due : decimal
     discount_amount : decimal
   }
@@ -241,7 +255,8 @@ package "Payroll" #E6F1FB {
 }
 
 ' ---------- Relationships ----------
-school ||--o{ user : employs
+school ||--o{ membership : scopes
+user ||--o{ membership : belongs_to
 school ||--o{ year : runs
 school ||--o{ section : has
 school ||--o{ subscription : subscribes
@@ -252,7 +267,7 @@ plan }o--o{ feature : includes
 
 section ||--o{ class : contains
 section ||--|| box : owns
-box |o--o{ user : assigned
+box |o--o{ membership : assigned
 class ||--o{ student : enrols
 staff ||--o{ assignment : teaches
 class ||--o{ assignment : receives
@@ -292,8 +307,14 @@ note bottom of trx
 end note
 
 note bottom of school
-  Every table also carries school_id (tenant),
-  created_at, created_by, updated_at.
+  Tenant root. Querysets are filtered server-side
+  by school membership; cga_admin can see all
+  schools.
+end note
+
+note bottom of membership
+  Unique (user, school). Optional direction and
+  cash_box fields enforce operational isolation.
 end note
 
 @enduml

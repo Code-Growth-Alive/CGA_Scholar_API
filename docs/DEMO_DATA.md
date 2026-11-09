@@ -158,3 +158,74 @@ python manage.py test
 
 Les tests vérifient l'idempotence du seed, le volume des données et que
 **tous les comptes** ont bien le mot de passe `password@2026`.
+
+## 6. Isolation, années scolaires et trésorerie
+
+Les ressources sont filtrées côté serveur par établissement. Le compte
+`cga_admin` est le seul rôle transversal. Les autres comptes utilisent leur
+`UserSchoolMembership`, qui peut préciser une direction et une caisse.
+
+```bash
+curl http://localhost:8000/api/me/ \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+La réponse contient `schools` avec `school`, `direction`, `cash_box` et
+`is_primary`. Un caissier ne peut consulter ou modifier que les opérations de
+sa caisse. Un rôle non autorisé reçoit `403` avant la validation du formulaire.
+
+Une seule année est active par établissement. Une année dont la date de fin
+est passée est verrouillée pour les inscriptions, présences, barèmes et dettes.
+
+```bash
+# Activer une nouvelle année et désactiver l'ancienne
+curl -X POST http://localhost:8000/api/school-years/2/activate/ \
+  -H "Authorization: Bearer $TOKEN"
+
+# Copier les barèmes avec une augmentation optionnelle
+curl -X POST http://localhost:8000/api/school-years/2/copy-fee-scales/ \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"from_year": 1, "augmentation_pct": 5}'
+
+# Afficher les impayés, toutes années confondues
+curl "http://localhost:8000/api/debts/?student=1&outstanding=true" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Les paiements restent rattachés à leur dette et à leur année d'origine. Le
+filtre `outstanding=true` compare les paiements comptabilisés dans la même
+devise, rubrique et période scolaire.
+
+L'administrateur CGA peut initialiser une école en une transaction :
+
+```bash
+curl -X POST http://localhost:8000/api/schools/2/setup/ \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"sections": [{"code": "PRIMARY", "name": "Primaire"},
+                    {"code": "SECONDARY", "name": "Secondaire"}],
+       "school_year_name": "2027-2028",
+       "start_date": "2027-09-01", "end_date": "2028-06-30",
+       "owner": 4}'
+```
+
+La route crée les directions, une caisse, une rubrique de frais, une
+catégorie de dépense, les réglages et la première année. Une erreur annule
+toute l'initialisation.
+
+```bash
+# Journal limité à une année scolaire
+curl "http://localhost:8000/api/cash-boxes/1/journal/?school_year=1" \
+  -H "Authorization: Bearer $TOKEN"
+
+# Rejeter une sortie en attente
+curl -X POST http://localhost:8000/api/transactions/12/reject/ \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"reason": "Pièce justificative manquante"}'
+```
+
+Les créations, modifications, approbations, rejets et contre-passations
+alimentent `/api/audit/`. Le journal est immuable et restreint à
+l'établissement de l'utilisateur.

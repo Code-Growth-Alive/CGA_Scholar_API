@@ -86,6 +86,23 @@ Règles:
 - Un caissier est lié à exactement une caisse (relation un-à-un), donc à une seule direction; chaque requête financière est filtrée par cette caisse côté serveur. Un même caissier ne peut jamais être rattaché à deux directions.
 - L'authentification en libre-service de l'enseignant **n'est pas** dans V1 (voir section 12, question 1).
 
+### 4.1 Implémentation de l'isolation
+
+Le périmètre d'un compte est porté par `saas.UserSchoolMembership` :
+
+| Champ | Usage |
+|---|---|
+| `user` + `school` | rattachement tenant, unique |
+| `direction` | restriction académique optionnelle |
+| `cash_box` | restriction opérationnelle du caissier |
+| `is_primary` | établissement sélectionné par défaut à la connexion |
+
+Les viewsets filtrent les relations directes et indirectes par établissement.
+`cga_admin` et les superutilisateurs peuvent traverser les tenants. Les
+champs de workflow (`status`, `approved_by`, `validated_by`, `opened_by`,
+`reversal_of`) ne sont pas acceptés dans les écritures ordinaires; les actions
+d'approbation, de rejet, de validation et de contre-passation les modifient.
+
 ---
 
 ## 5. Modèle de données
@@ -375,3 +392,29 @@ Recette:
 6. Valeurs des seuils d'approbation des sorties par devise.
 7. Quels membres du personnel peuvent lire les données de salaire en dehors du Directeur et du Promoteur?
 8. Validation juridique des obligations de protection des données en RDC.
+
+---
+
+## 13. Contrat API livré — isolation et changement d'année
+
+Routes disponibles :
+
+| Méthode | Route | Règle |
+|---|---|---|
+| GET | `/api/me/` | Retourne les établissements, directions et caisses du compte |
+| POST | `/api/schools/{id}/setup/` | Initialisation atomique, `cga_admin` uniquement |
+| POST | `/api/school-years/{id}/activate/` | Active l'année et désactive l'ancienne |
+| POST | `/api/school-years/{id}/copy-fee-scales/` | Copie les barèmes avec `from_year` et `augmentation_pct` |
+| GET | `/api/debts/?student=&outstanding=true` | Impayés de toutes les années |
+| GET | `/api/cash-boxes/{id}/journal/?school_year=` | Journal limité aux dates de l'année |
+| POST | `/api/transactions/{id}/reject/` | Rejet motivé d'une sortie en attente |
+
+Une année dont `end_date` est passée est en lecture seule pour les inscriptions,
+les présences, les barèmes et les dettes. L'unicité de l'inscription est
+conditionnelle : un élève ne peut avoir qu'une inscription ouverte par année,
+mais les transferts clôturés restent conservés.
+
+Les réponses paginées acceptent `page_size` avec un plafond de 100. Les actions
+de workflow écrivent dans `AuditLog`, qui est immuable et filtré par
+établissement. En production, `DJANGO_DEBUG=False` est la valeur par défaut et
+`DJANGO_ALLOWED_HOSTS` doit être explicitement configuré.

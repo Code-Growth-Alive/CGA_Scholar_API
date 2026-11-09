@@ -11,3 +11,8 @@
 [x] API d'authentification complètes — register/signup, login (username ou e-mail), refresh, verify, logout (blacklist), change-password, forgot/reset-password, reset admin ; verrouillage 5 échecs/15 min, throttling, JWT avec rôle
 [x] Données de démonstration — `python manage.py seed_demo [--reset]` (15 comptes, mot de passe `password@2026`), documentation `docs/DEMO_DATA.md`, tests d'idempotence et de connexion
 [x] Tableau de bord super administrateur — routes `/api/dashboard/super-admin/` (overview, schools, users, subscriptions, activity), permission `IsSuperAdmin`, filtres `school`/`days`, tests dédiés
+[x] Isolation multi-école et contrôle des rôles — `UserSchoolMembership`, filtrage serveur des querysets, restriction des caissiers à leur caisse, refus `403` avant validation
+[x] Audit et champs protégés — journalisation des écritures/actions, champs de statut et de validation en lecture seule, rejet des sorties en attente
+[x] Cycle des années scolaires — activation atomique, unicité d'une année active par école, copie des barèmes, verrouillage des années closes, filtre des dettes impayées
+[x] Initialisation transactionnelle d'une école — `POST /api/schools/{id}/setup/` pour directions, caisses, frais, catégories, réglages et première année
+[x] Pagination et configuration de production — paramètre `page_size` plafonné, `DEBUG=False` par défaut, hôte API documenté

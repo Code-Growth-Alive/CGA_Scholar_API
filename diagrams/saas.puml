@@ -25,6 +25,7 @@ package "SaaS and tenancy" #F1EFE8 {
     logo : string
     address : string
     phone : string
+    email : string
     approval_number : string
     active_currencies : string
   }
@@ -34,10 +35,18 @@ package "SaaS and tenancy" #F1EFE8 {
     username : string <<UNIQUE>>
     password_hash : string
     role : string
-    cash_box_id : int <<FK>>
     is_active : boolean
     failed_attempts : int
     locked_until : datetime
+  }
+  entity "user_school_membership" as membership {
+    *id : int <<PK>>
+    --
+    user_id : int <<FK>>
+    school_id : int <<FK>>
+    direction_id : int <<FK>>
+    cash_box_id : int <<FK>>
+    is_primary : boolean
   }
   entity "plan" as plan {
     *id : int <<PK>>
@@ -82,22 +91,26 @@ package "SaaS and tenancy" #F1EFE8 {
 }
 
 entity "cash_box" as box <<external>>
+entity "direction" as direction <<external>>
 
 ' ---------- Relationships ----------
-school ||--o{ user : employs
+school ||--o{ membership : scopes
+user ||--o{ membership : belongs_to
+box |o--o{ membership : limits
+direction |o--o{ membership : limits
 school ||--o{ subscription : subscribes
 plan ||--o{ subscription : grants
 plan }o--o{ feature : includes
 school ||--o{ audit : traces
 user ||--o{ audit : performs
-box |o--o{ user : assigned
 box ||--o{ seq : numbers
 
 note bottom of user
   Roles: PROMOTER, DIRECTOR, SUPERVISOR,
-  CASHIER_PRIMARY, CASHIER_SECONDARY, CGA_ADMIN.
-  A cashier is bound to exactly one cash box
-  (cash_box_id), nullable for non-cashiers.
+  CASHIER, ACCOUNTANT, CGA_ADMIN.
+  School and operational scope are held by
+  user_school_membership. A cashier is limited
+  to the assigned cash_box.
 end note
 
 note bottom of seq
@@ -116,6 +129,12 @@ end note
 note bottom of box
   Grey entities are external references,
   defined in another app (treasury here).
+end note
+
+note bottom of membership
+  Unique (user, school). direction and cash_box
+  are optional for platform administrators and
+  are used to enforce tenant and cash-box isolation.
 end note
 
 @enduml

@@ -95,7 +95,7 @@ entity "student" as student <<external>>
 entity "fee_item" as fee_item <<external>>
 
 ' ---------- Relationships ----------
-section ||--|| box : owns
+section ||--o{ box : owns
 section ||--o{ category : scopes
 box ||--o{ trx : records
 student |o--o{ trx : pays
@@ -126,11 +126,10 @@ note bottom of trx
 end note
 
 note bottom of box
-  Exactly 2 for the pilot school (primary and
-  secondary). A cashier sees only their own box;
-  no operation may post on the other section's
-  box. An outflow cannot exceed the available
-  balance in that currency.
+  A cashier sees only their assigned box;
+  no operation may post on another school's or
+  another section's box. Rejected pending
+  outflows require a reason and are audited.
 end note
 
 note bottom of closure

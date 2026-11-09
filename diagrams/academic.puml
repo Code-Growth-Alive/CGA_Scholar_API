@@ -40,13 +40,6 @@ package "Academic structure" #EEEDFE {
     option : string
     label : string
   }
-  entity "calendar_day" as calendar {
-    *id : int <<PK>>
-    --
-    date : date
-    type : string
-    label : string
-  }
 }
 
 ' ---------- People ----------
@@ -55,13 +48,12 @@ package "People" #EEEDFE {
     *id : int <<PK>>
     --
     last_name : string
-    middle_name : string
     first_name : string
     sex : string
     phone : string
     employee_number : string
     staff_type : string
-    section_id : int <<FK>>
+    direction_id : int <<FK>>
     hire_date : date
     is_active : boolean
     photo : string
@@ -79,11 +71,9 @@ package "People" #EEEDFE {
     --
     student_number : string
     last_name : string
-    middle_name : string
     first_name : string
     sex : string
     birth_date : date
-    class_id : int <<FK>>
     guardian_name : string
     guardian_phone : string
     is_active : boolean
@@ -94,6 +84,8 @@ package "People" #EEEDFE {
     student_id : int <<FK>>
     class_id : int <<FK>>
     school_year_id : int <<FK>>
+    start_date : date
+    end_date : date
   }
 }
 
@@ -131,15 +123,11 @@ note bottom of student
   only deactivated (is_active = false).
 end note
 
-note bottom of calendar
-  Non-working days: type HOLIDAY or VACATION.
-  No attendance session on those dates unless
-  an override flag is given.
-end note
-
 note bottom of history
   Transfers and year-to-year tracking of a
-  student's class per school year.
+  student's class per school year. Only one
+  open (end_date IS NULL) enrollment is allowed
+  for a student and school year.
 end note
 
 @enduml

@@ -21,11 +21,13 @@ package "Attendance" #E1F5EE {
   entity "attendance_session" as session {
     *id : int <<PK>>
     --
-    section_id : int <<FK>>
+    direction_id : int <<FK>>
+    school_year_id : int <<FK>>
     date : date
     status : string
     opened_by : int <<FK>>
     validated_at : datetime
+    validated_by : int <<FK>>
   }
   entity "attendance_line" as line {
     *id : int <<PK>>
@@ -61,7 +63,7 @@ line ||--o{ correction : amends
 user |o--o{ correction : corrects
 
 note bottom of session
-  Unique per (section, date).
+  Unique per (direction, date).
   status: OPEN -> VALIDATED (locks the session).
   Only the Director can unlock a validated
   session or correct it afterwards; a

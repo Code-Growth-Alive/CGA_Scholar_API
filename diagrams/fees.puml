@@ -56,6 +56,8 @@ package "Fees" #FAEEDA {
   }
 }
 
+entity "transaction" as trx <<external>>
+
 ' ---------- External references ----------
 entity "section" as section <<external>>
 entity "school_class" as class <<external>>
@@ -72,6 +74,7 @@ fee_scale ||--o{ installment : split
 student ||--o{ debt : owes
 fee_item ||--o{ debt : for
 year ||--o{ debt : generated_for
+trx |o--o{ debt : pays
 
 note bottom of fee_scale
   Reference currency; amounts are
@@ -92,6 +95,9 @@ note bottom of debt
   with an unpaid portion.
   Discounts need a reason and Director
   approval (discount_approved_by).
+  GET /debts/?outstanding=true returns debts
+  whose net_due exceeds posted payments,
+  including debts from previous school years.
 end note
 
 note bottom of student
