@@ -1,9 +1,12 @@
 from django.db.models import F, Q, Sum
-from rest_framework import status, viewsets
+from django.http import HttpResponse
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from core.views import CreatedByMixin, SchoolScopedViewSetMixin
+from core.views import CreatedByMixin, RolePermission, SchoolScopedViewSetMixin
+from core.pdf import html_table, render_pdf, request_school
+from saas.models import SchoolSettings
 
 from .models import FeeItem, FeeScale, Installment, StudentDebt
 from .serializers import (
@@ -93,3 +96,66 @@ class StudentDebtViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
         debt.discount_approved_by = request.user
         debt.save()
         return Response(StudentDebtSerializer(debt).data)
+
+
+class SolvencyReportPdfView(viewsets.ViewSet):
+    """GET /reports/solvency.pdf/ — état des impayés en PDF."""
+
+    permission_classes = [permissions.IsAuthenticated, RolePermission]
+    allowed_roles = {"promoter", "director", "accountant", "cashier"}
+
+    def list(self, request):
+        school = request_school(request)
+        if school is None:
+            return Response(
+                {"detail": "Aucun établissement associé à ce compte."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        queryset = StudentDebt.objects.filter(
+            school_year__school=school
+        ).select_related("student", "fee_item", "school_year")
+        for parameter, field in (
+            ("student", "student_id"),
+            ("school_year", "school_year_id"),
+            ("fee_item", "fee_item_id"),
+            ("currency", "currency"),
+        ):
+            if request.query_params.get(parameter):
+                queryset = queryset.filter(
+                    **{field: request.query_params[parameter]}
+                )
+        if request.query_params.get("outstanding", "true").lower() in {
+            "1", "true", "yes",
+        }:
+            queryset = [
+                debt for debt in queryset if debt.remaining > 0
+            ]
+        rows = [
+            (
+                debt.student.matricule,
+                debt.student.get_full_name(),
+                debt.school_year.name,
+                debt.fee_item.label,
+                debt.remaining,
+                debt.currency,
+                debt.solvency_status,
+            )
+            for debt in queryset
+        ]
+        body = (
+            "<h1>État de solvabilité</h1>"
+            + html_table(
+                ["Matricule", "Élève", "Année", "Rubrique", "Reste", "Devise", "Statut"],
+                rows,
+            )
+        )
+        school_settings, _ = SchoolSettings.objects.get_or_create(school=school)
+        from treasury.views import _pdf_response
+
+        pdf = render_pdf(
+            title="État de solvabilité",
+            body_html=body,
+            school=school,
+            school_settings=school_settings,
+        )
+        return _pdf_response(pdf, "rapport-solvabilite.pdf")
