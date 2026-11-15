@@ -12,6 +12,14 @@ class Currency(models.TextChoices):
 CURRENCY_CHOICES = Currency.choices
 
 
+class PaperSize(models.TextChoices):
+    A4 = "A4", "A4"
+    A5 = "A5", "A5"
+    THERMAL_58 = "THERMAL_58", "Thermique 58 mm"
+    THERMAL_80 = "THERMAL_80", "Thermique 80 mm"
+    CUSTOM = "CUSTOM", "Personnalisé"
+
+
 class Sex(models.TextChoices):
     MALE = "male", "Masculin"
     FEMALE = "female", "Féminin"
@@ -236,6 +244,18 @@ class SchoolSettings(SchoolScopedModel):
         choices=OverpaymentPolicy.choices,
         default=OverpaymentPolicy.REJECT,
     )
+    paper_size = models.CharField(
+        max_length=20, choices=PaperSize.choices, default=PaperSize.THERMAL_80
+    )
+    paper_width_mm = models.DecimalField(
+        max_digits=6, decimal_places=2, default=80
+    )
+    paper_height_mm = models.DecimalField(
+        max_digits=7, decimal_places=2, null=True, blank=True
+    )
+    show_logo_on_documents = models.BooleanField(default=True)
+    document_header = models.CharField(max_length=255, blank=True, default="")
+    document_footer = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         verbose_name = "paramètre de l'école"
