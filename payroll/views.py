@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from core.views import CreatedByMixin, SchoolScopedViewSetMixin
+from core.pdf import html_table, render_pdf
 from treasury.models import Transaction
 
 from .models import Payslip, PayslipLine, SalaryAdvance, SalaryContract
@@ -35,6 +36,37 @@ class PayslipViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelVie
     queryset = Payslip.objects.all().select_related("staff").prefetch_related("lines")
     serializer_class = PayslipSerializer
     filterset_fields = ["staff", "period", "status", "currency"]
+
+    @action(detail=True, methods=["get"], url_path="payslip.pdf")
+    def payslip_pdf(self, request, pk=None):
+        payslip = self.get_object()
+        from saas.models import SchoolSettings
+        from treasury.views import _pdf_response
+
+        rows = [
+            (line.label, line.get_type_display(), line.amount, payslip.currency)
+            for line in payslip.lines.all()
+        ]
+        body = (
+            f"<h1>Fiche de paie {payslip.period}</h1>"
+            f"<p><strong>Personnel :</strong> {payslip.staff.get_full_name()}</p>"
+            f"<p><strong>Statut :</strong> {payslip.get_status_display()}</p>"
+            + html_table(["Libellé", "Type", "Montant", "Devise"], rows)
+            + f"<h2>Brut : {payslip.gross} {payslip.currency}</h2>"
+            f"<p>Retenues : {payslip.deductions} · Avance récupérée : "
+            f"{payslip.advance_recovered}</p>"
+            f"<h2>Net : {payslip.net} {payslip.currency}</h2>"
+        )
+        school_settings, _ = SchoolSettings.objects.get_or_create(
+            school=payslip.school
+        )
+        pdf = render_pdf(
+            title=f"Fiche de paie {payslip.period}",
+            body_html=body,
+            school=payslip.school,
+            school_settings=school_settings,
+        )
+        return _pdf_response(pdf, f"fiche-paie-{payslip.period}-{payslip.pk}.pdf")
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
