@@ -1,10 +1,15 @@
+from decimal import Decimal
+
 from django.db import transaction as db_transaction
 from django.utils import timezone
+from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from core.views import CreatedByMixin, SchoolScopedViewSetMixin
+from core.pdf import html_table, render_pdf
+from saas.models import SchoolSettings
 
 from .models import (
     Attachment,
@@ -68,6 +73,46 @@ class CashBoxViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
                 qs = qs.filter(date__range=(year.start_date, year.end_date))
         return Response(TransactionSerializer(qs, many=True).data)
 
+    @action(detail=True, methods=["get"], url_path="balance-sheet.pdf")
+    def balance_sheet_pdf(self, request, pk=None):
+        box = self.get_object()
+        qs = box.transactions.filter(status=Transaction.Status.POSTED)
+        if request.query_params.get("from"):
+            qs = qs.filter(date__gte=request.query_params["from"])
+        if request.query_params.get("to"):
+            qs = qs.filter(date__lte=request.query_params["to"])
+        usd_balance = sum(
+            (tx.signed_amount for tx in qs if tx.currency == "USD"),
+            Decimal("0.00"),
+        )
+        cdf_balance = sum(
+            (tx.signed_amount for tx in qs if tx.currency == "CDF"),
+            Decimal("0.00"),
+        )
+        rows = [
+            (
+                tx.date,
+                tx.number,
+                tx.get_type_display(),
+                f"{tx.signed_amount} {tx.currency}",
+            )
+            for tx in qs.order_by("date", "id")
+        ]
+        body = (
+            f"<h1>État de caisse — {box.label}</h1>"
+            f"<p>Solde USD : <strong>{usd_balance}</strong> · "
+            f"Solde CDF : <strong>{cdf_balance}</strong></p>"
+            + html_table(["Date", "Numéro", "Type", "Montant"], rows)
+        )
+        school_settings, _ = SchoolSettings.objects.get_or_create(school=box.school)
+        pdf = render_pdf(
+            title=f"État de caisse {box.code}",
+            body_html=body,
+            school=box.school,
+            school_settings=school_settings,
+        )
+        return _pdf_response(pdf, f"etat-caisse-{box.code}.pdf")
+
 
 class ExpenseCategoryViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
     allowed_roles = {"promoter", "director", "accountant"}
@@ -124,6 +169,22 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
                 posted_at=timezone.now(),
             )
         return serializer.instance
+
+    @action(detail=True, methods=["get"], url_path="receipt.pdf")
+    def receipt_pdf(self, request, pk=None):
+        tx = self.get_object()
+        if tx.type != Transaction.Type.STUDENT_PAYMENT:
+            return Response(
+                {"detail": "Cette opération n'est pas un paiement élève."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return _transaction_pdf_response(tx, "Reçu de paiement", "reçu")
+
+    @action(detail=True, methods=["get"], url_path="voucher.pdf")
+    def voucher_pdf(self, request, pk=None):
+        tx = self.get_object()
+        title = "Bon de sortie" if tx.is_outflow else "Bon de recette"
+        return _transaction_pdf_response(tx, title, "bon")
 
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
@@ -222,3 +283,36 @@ class CashClosureViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
     queryset = CashClosure.objects.all().select_related("cash_box")
     serializer_class = CashClosureSerializer
     filterset_fields = ["cash_box", "date", "currency"]
+
+
+def _pdf_response(content, filename):
+    response = HttpResponse(content, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="{filename}"'
+    return response
+
+
+def _transaction_pdf_response(transaction, title, document_kind):
+    school_settings, _ = SchoolSettings.objects.get_or_create(school=transaction.school)
+    student = transaction.student
+    counterparty = (
+        f"{student.get_full_name()} ({student.matricule})"
+        if student else transaction.counterparty or "—"
+    )
+    body = (
+        f"<h1>{title}</h1>"
+        f"<p><strong>N° :</strong> {transaction.number}</p>"
+        f"<p><strong>Date :</strong> {transaction.date}</p>"
+        f"<p><strong>Bénéficiaire / payeur :</strong> {counterparty}</p>"
+        f"<p><strong>Caisse :</strong> {transaction.cash_box.label}</p>"
+        f"<p><strong>Motif :</strong> {transaction.reason or '—'}</p>"
+        f"<h2>Montant : {transaction.amount} {transaction.currency}</h2>"
+        f"<p>Mode : {transaction.get_method_display()}</p>"
+        f"<p>Document : {document_kind.upper()}</p>"
+    )
+    pdf = render_pdf(
+        title=title,
+        body_html=body,
+        school=transaction.school,
+        school_settings=school_settings,
+    )
+    return _pdf_response(pdf, f"{document_kind}-{transaction.number}.pdf")
