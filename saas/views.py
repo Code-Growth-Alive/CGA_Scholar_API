@@ -407,6 +407,7 @@ class SubscriptionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mod
 
 
 class SchoolSettingsViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director"}
     queryset = SchoolSettings.objects.all()
     serializer_class = SchoolSettingsSerializer
     filterset_fields = ["school"]
