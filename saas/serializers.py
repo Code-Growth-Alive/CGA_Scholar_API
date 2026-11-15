@@ -349,4 +349,6 @@ class SchoolSettingsSerializer(serializers.ModelSerializer):
         fields = [
             "id", "school", "outflow_approval_threshold_usd",
             "outflow_approval_threshold_cdf", "overpayment_policy",
+            "paper_size", "paper_width_mm", "paper_height_mm",
+            "show_logo_on_documents", "document_header", "document_footer",
         ]
