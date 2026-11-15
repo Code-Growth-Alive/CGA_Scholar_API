@@ -289,6 +289,10 @@ Conventions: JSON UTF-8, dates ISO 8601, pagination avec `page` et `page_size`, 
 ### Documents (PDF, générés côté serveur)
 `GET /transactions/{id}/receipt.pdf`, `/voucher.pdf`, `GET /payslips/{id}/payslip.pdf`, `GET /reports/{type}.pdf` (réimpressions estampillées DUPLICATA)
 
+Formats et identité visuelle : chaque école configure `paper_size` (`A4`,
+`A5`, `THERMAL_58`, `THERMAL_80` ou `CUSTOM`), ses dimensions en millimètres,
+l'affichage du logo, un en-tête et un pied de page via `SchoolSettings`.
+
 ### Tableau de bord et audit
 `GET /dashboard?section=&period=` (facturation, taux de recouvrement, décomptes de solvabilité par classe, soldes de caisse par devise, taux de présence, personnel le plus absent)
 `GET /audit` (admin, promoteur)
