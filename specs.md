@@ -1,6 +1,6 @@
 # CGA Scholar: Spécification backend, version 1
 
-Portée: **backend uniquement** (API REST + règles métier + génération PDF/Excel). Le frontend est spécifié séparément et consomme le contrat OpenAPI défini ici.
+Portée: **backend uniquement** (API REST + règles métier + exports Excel). Le rendu PDF est préparé par le frontend à partir des données et de la configuration documentaire exposées par l'API. Le frontend est spécifié séparément et consomme le contrat OpenAPI défini ici.
 
 Sources fusionnées: `specs.md` (vision produit) et le *Cahier des charges CGA Scholar* (contrat avec Complexe Scolaire l'Amitié). En cas de conflit, la décision retenue est indiquée en section 12.
 
@@ -36,7 +36,7 @@ Notes des élèves et bulletins, emplois du temps, stocks, gestion pédagogique,
 | Doc API | `drf-spectacular` (OpenAPI 3 + Swagger UI), publié dès le sprint 1 |
 | Base de données | **MySQL 8** (cible de production), SQLite pour le développement local et les tests rapides uniquement |
 | Auth | JWT (`djangorestframework-simplejwt`: access court + refresh avec rotation/blacklist), hachage de mot de passe Argon2 |
-| PDF | WeasyPrint (HTML/CSS → PDF) afin que le rendu soit identique sur toute machine |
+| PDF | Préparé côté frontend (HTML/CSS) à partir des données JSON et de `SchoolSettings` |
 | Excel | `openpyxl` (import et export) |
 | Code QR | `qrcode` (vérification des reçus, priorité faible) |
 | Tâches d'arrière-plan | Celery + Redis, ou cron + commandes de gestion pour V1 (sauvegardes, exports) |
@@ -62,7 +62,7 @@ apps/
   fees/            fee items, fee scales, installments, student debts, discounts, solvency
   treasury/        cash boxes, transactions, closures, exchange rates
   payroll/         salary contracts, advances, payslips, salary payments
-  documents/       PDF generation, printed-piece tracking (duplicata)
+  documents/       printed-piece tracking (duplicata), configuration documentaire
   reports/         dashboard and aggregated report views
 ```
 
@@ -239,14 +239,14 @@ Modes de paiement: `CASH` (prioritaire), `BANK`, `MOBILE_MONEY` (référence obl
 
 ### 6.6 Listes et affectations
 - Liste d'élèves par classe (et par section/année), liste du personnel (par type, section, statut), et liste des affectations (enseignant ↔ classes/matières, par classe ou par enseignant).
-- Chaque liste: filtrable et cherchable via l'API, exportable en **PDF** et **Excel**.
-- Import d'élèves depuis le modèle Excel: validé dans son ensemble, **tout ou rien** (pas d'import partiel silencieux), avec un rapport d'erreur ligne par ligne. Cible: 500 élèves en moins de 30 secondes.
+- Chaque liste: filtrable et cherchable via l'API, exportable en **Excel** ; le **PDF** est préparé côté frontend.
+- Import CSV en masse via `POST /api/bulk/imports/` (`students`, `staff`, `debts`) : aperçu ligne par ligne, correction, puis commit partiel transactionnel avec rapport d'erreurs. Des exemples importables sont fournis dans `docs/examples/csv/`. Cible: 500 élèves en moins de 30 secondes.
 
 ---
 
 ## 7. API (`/api`)
 
-Conventions: JSON UTF-8, dates ISO 8601, pagination avec `page` et `page_size`, erreurs sous la forme `{code, message, fields}`, OpenAPI à `/api/docs`. Tous les points d'entrée de liste prennent en charge les filtres `django-filter`, `search` et `ordering`.
+Conventions: JSON UTF-8, dates ISO 8601, pagination avec `page` et `page_size`, erreurs sous la forme `{detail}` ou `{champ: [...]}`, OpenAPI à `/api/docs`. Tous les points d'entrée de liste prennent en charge les filtres `django-filter`, `search` et `ordering`.
 
 ### Auth et utilisateurs
 `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`
@@ -257,9 +257,9 @@ Conventions: JSON UTF-8, dates ISO 8601, pagination avec `page` et `page_size`, 
 
 ### Personnes
 `CRUD /staff`, `CRUD /staff/{id}/assignments`, `GET /assignments?class=&teacher=&year=`
-`CRUD /students`, `POST /students/import`, `GET /students/import-template`
-`GET /lists/students?class=&section=&year=` (+ `.pdf`, `.xlsx`)
-`GET /lists/staff?type=&section=&active=` (+ `.pdf`, `.xlsx`)
+`CRUD /students`, `POST /bulk/imports` avec `kind=students`
+`GET /lists/students?class=&section=&year=` (+ `.xlsx` ; PDF préparé côté frontend)
+`GET /lists/staff?type=&section=&active=` (+ `.xlsx` ; PDF préparé côté frontend)
 
 ### Présence
 `POST /attendance/sessions`, `GET /attendance/sessions/{id}`
@@ -271,7 +271,7 @@ Conventions: JSON UTF-8, dates ISO 8601, pagination avec `page` et `page_size`, 
 `CRUD /fee-items`, `CRUD /fee-scales`, `POST /school-years/{id}/generate-debts`
 `POST /debts/{id}/discount` (+ approbation)
 `GET /students/{id}/situation`
-`GET /reports/solvency?class=&status=&fee_item=&from=&to=`, `GET /reports/unpaid` (+ `.pdf`)
+`GET /reports/solvency?class=&status=&fee_item=&from=&to=`, `GET /reports/unpaid` (PDF préparé côté frontend)
 
 ### Trésorerie
 `POST /cash-boxes/{id}/transactions` (en-tête `Idempotency-Key`)
@@ -286,8 +286,8 @@ Conventions: JSON UTF-8, dates ISO 8601, pagination avec `page` et `page_size`, 
 `POST /payslips/generate?period=YYYY-MM`, `GET /payslips?staff=&period=&status=`
 `POST /payslips/{id}/approve`, `POST /payslips/{id}/pay`
 
-### Documents (PDF, générés côté serveur)
-`GET /transactions/{id}/receipt.pdf`, `/voucher.pdf`, `GET /payslips/{id}/payslip.pdf`, `GET /reports/{type}.pdf` (réimpressions estampillées DUPLICATA)
+### Documents (mise en forme côté frontend)
+Le backend expose les données et `SchoolSettings` ; le frontend prépare reçus, bons, fiches de paie et rapports. Les réimpressions sont estampillées DUPLICATA côté client.
 
 Formats et identité visuelle : chaque école configure `paper_size` (`A4`,
 `A5`, `THERMAL_58`, `THERMAL_80` ou `CUSTOM`), ses dimensions en millimètres,
@@ -299,7 +299,7 @@ l'affichage du logo, un en-tête et un pied de page via `SchoolSettings`.
 
 ---
 
-## 8. Documents imprimés (PDF côté serveur)
+## 8. Documents imprimés (mise en forme côté frontend)
 
 | Document | Format | Contenu essentiel |
 |---|---|---|
@@ -368,11 +368,11 @@ Recette:
 | Phase | Contenu | Livrable |
 |---|---|---|
 | 1 | Mise en place du projet, Docker, CI, socle multi-locataire, auth et rôles, journal d'audit, école/année/section/classe/calendrier, OpenAPI | Squelette d'API documenté |
-| 2 | Personnel, affectations, élèves, import Excel, listes + export PDF/Excel | Pilier 2 complet |
+| 2 | Personnel, affectations, élèves, import Excel, listes + export Excel (PDF côté frontend) | Pilier 2 complet |
 | 3 | Sessions de présence, lignes, validation/déverrouillage, rapports | Pilier 3 complet |
 | 4 | Rubriques de frais, barèmes, dettes, solvabilité, caisses, transactions, numérotation, reçus, contre-passation, clôture | Finances élèves opérationnelles |
 | 5 | Autres recettes, dépenses, seuils, journal, bilans, tableau de bord | Trésorerie complète |
-| 6 | Contrats de salaire, avances, fiches de paie, paiements de salaire, fiche de paie PDF | Pilier 1 complet |
+| 6 | Contrats de salaire, avances, fiches de paie, paiements de salaire, fiche de paie (PDF côté frontend) | Pilier 1 complet |
 | 7 | Squelette de feature-flags, durcissement, tests de charge et de concurrence, test de sauvegarde/restauration, docs | Candidat à la release |
 
 À couper en premier si le temps est court: code QR, clôture quotidienne, pièces jointes, format de ticket 80 mm.
@@ -383,7 +383,7 @@ Recette:
 
 **Décisions appliquées dans ce document (à changer si elles sont erronées):**
 - **Base de données**: le fichier de vision dit « MySQL » et « SQLite en production »; le contrat dit PostgreSQL. Cette spécification utilise **MySQL 8 en production**, SQLite pour le développement uniquement, car SQLite n'est pas sûr pour une numérotation des reçus concurrente et sans trou. Si SQLite en production est une contrainte impérative (ex. installation hors ligne mono-école), la numérotation doit utiliser une file à écrivain unique et le critère des 100 paiements concurrents doit être re-validé.
-- **Pile**: le contrat propose Puppeteer/BullMQ (Node). Remplacé par WeasyPrint et Celery/cron pour rester entièrement en Python.
+- **Pile**: le contrat propose Puppeteer/BullMQ (Node). Le rendu PDF est finalement préparé par le frontend ; Celery/cron reste réservé aux tâches d'arrière-plan.
 - **La paie** est dans V1 (fichier de vision) alors que le contrat exclut la « paie ». Un avenant écrit et un devis séparé sont nécessaires avec le client.
 - **Les paiements** sont d'abord en espèces; la banque et le mobile money sont pris en charge mais exigent une référence.
 
