@@ -1,6 +1,6 @@
 from rest_framework import viewsets
 
-from core.views import CreatedByMixin, SchoolScopedViewSetMixin
+from core.views import CreatedByMixin, RoleAssignmentGuard, SchoolScopedViewSetMixin
 
 from .models import (
     Assignment,
@@ -12,6 +12,8 @@ from .models import (
 )
 from .serializers import (
     AssignmentSerializer,
+    CashierClassSerializer,
+    CashierStudentSerializer,
     ClassSerializer,
     DirectionSerializer,
     StaffSerializer,
@@ -37,7 +39,7 @@ class ClassViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewS
     search_fields = ["name", "option"]
 
 
-class StaffViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+class StaffViewSet(SchoolScopedViewSetMixin, RoleAssignmentGuard, CreatedByMixin, viewsets.ModelViewSet):
     allowed_roles = {"promoter", "director", "supervisor"}
     queryset = Staff.objects.all().select_related("school", "direction")
     serializer_class = StaffSerializer
@@ -45,7 +47,7 @@ class StaffViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewS
     search_fields = ["username", "first_name", "last_name", "employee_number"]
 
 
-class StudentViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+class StudentViewSet(SchoolScopedViewSetMixin, RoleAssignmentGuard, CreatedByMixin, viewsets.ModelViewSet):
     allowed_roles = {"promoter", "director", "supervisor"}
     queryset = Student.objects.all().select_related("school")
     serializer_class = StudentSerializer
@@ -63,6 +65,27 @@ class StudentClassHistoryViewSet(
     )
     serializer_class = StudentClassHistorySerializer
     filterset_fields = ["student", "school_class", "school_year"]
+
+
+class CashierStudentViewSet(SchoolScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
+    """Recherche d'élèves pour les caissiers (champs limités, lecture seule)."""
+
+    allowed_roles = {"cashier"}
+    queryset = Student.objects.all().select_related("school")
+    serializer_class = CashierStudentSerializer
+    filterset_fields = ["school", "is_active"]
+    search_fields = ["matricule", "username", "first_name", "last_name"]
+
+
+class CashierClassViewSet(SchoolScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
+    """Liste des classes pour les caissiers (lecture seule)."""
+
+    allowed_roles = {"cashier"}
+    school_lookup = "direction__school"
+    queryset = Class.objects.all().select_related("direction")
+    serializer_class = CashierClassSerializer
+    filterset_fields = ["direction", "level"]
+    search_fields = ["name", "option"]
 
 
 class AssignmentViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
