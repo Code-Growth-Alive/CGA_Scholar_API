@@ -20,6 +20,8 @@ urlpatterns = [
     path("api/", include("fees.urls")),
     path("api/", include("treasury.urls")),
     path("api/", include("payroll.urls")),
+    path("api/", include("sync.urls")),
+    path("api/", include("bulk.urls")),
     # OpenAPI / Swagger
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
