@@ -5,7 +5,6 @@ from .views import (
     FeeItemViewSet,
     FeeScaleViewSet,
     InstallmentViewSet,
-    SolvencyReportPdfView,
     StudentDebtViewSet,
 )
 
@@ -16,10 +15,5 @@ router.register("installments", InstallmentViewSet, basename="installment")
 router.register("debts", StudentDebtViewSet, basename="studentdebt")
 
 urlpatterns = [
-    path(
-        "reports/solvency.pdf/",
-        SolvencyReportPdfView.as_view({"get": "list"}),
-        name="solvency-report-pdf",
-    ),
     path("", include(router.urls)),
 ]

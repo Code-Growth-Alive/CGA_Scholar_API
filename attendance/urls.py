@@ -5,7 +5,6 @@ from .views import (
     AttendanceCorrectionViewSet,
     AttendanceLineViewSet,
     AttendanceReportView,
-    AttendanceReportPdfView,
     AttendanceSessionViewSet,
 )
 
@@ -21,10 +20,5 @@ router.register(
 
 urlpatterns = [
     path("attendance/reports/", AttendanceReportView.as_view(), name="attendance-report"),
-    path(
-        "attendance/reports.pdf/",
-        AttendanceReportPdfView.as_view(),
-        name="attendance-report-pdf",
-    ),
     path("", include(router.urls)),
 ]
