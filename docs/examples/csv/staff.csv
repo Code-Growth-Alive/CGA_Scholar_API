@@ -1,0 +1,4 @@
+username,first_name,last_name,employee_number,email,phone,address,staff_type,hire_date,password
+sim_teacher_01,Adele,Kabeya,E-SIM-001,adele.kabeya@example.test,+243810000301,Avenue du Lac 15,teacher,2026-09-01,password@2026
+sim_admin_01,Patrick,Mwamba,E-SIM-002,patrick.mwamba@example.test,+243810000302,Route de Goma 4,admin,2026-09-01,password@2026
+sim_support_01,Claire,Ngoy,E-SIM-003,claire.ngoy@example.test,+243810000303,Quartier Central 9,support,2026-09-15,password@2026

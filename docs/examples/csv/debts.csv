@@ -1,0 +1,4 @@
+student,fee_item,school_year,amount_due,currency
+ELV-2026-00001,Frais de scolarité,2027-2028,300.00,USD
+ELV-2026-00002,Frais d'inscription,2027-2028,50.00,USD
+ELV-2026-00003,Frais de fonctionnement,2027-2028,25.00,USD

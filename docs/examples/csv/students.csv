@@ -1,0 +1,4 @@
+username,first_name,last_name,email,phone,address,guardian_name,guardian_phone,password
+sim_student_01,Chantal,Mbuyu,chantal.mbuyu@example.test,+243810000101,Avenue du Lac 12,Jean Mbuyu,+243810000201,password@2026
+sim_student_02,Arsene,Kasongo,arsene.kasongo@example.test,+243810000102,Route de Goma 8,Marie Kasongo,+243810000202,password@2026
+sim_student_03,Bienvenue,Lubaba,bienvenue.lubaba@example.test,+243810000103,Quartier Central 21,Anne Lubaba,+243810000203,password@2026
