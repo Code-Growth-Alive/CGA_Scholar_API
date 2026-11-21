@@ -1,6 +1,12 @@
+from decimal import Decimal
+
+from django.db import transaction as db_transaction
 from rest_framework import serializers
 
 from .models import (
+    Allocation,
+    AllocationRule,
+    AllocationRuleLine,
     Attachment,
     CashBox,
     CashClosure,
@@ -52,7 +58,7 @@ class TransactionSerializer(serializers.ModelSerializer):
             "id", "school", "cash_box", "type", "number", "date", "amount",
             "signed_amount", "currency", "exchange_rate", "method", "reference",
             "reason", "counterparty", "student", "fee_item", "category",
-            "payroll_ref", "status", "reversal_of", "idempotency_key",
+            "payroll_ref", "allocation_bucket", "status", "reversal_of", "idempotency_key",
             "approved_by", "posted_at", "created_at", "updated_at",
         ]
         read_only_fields = [
@@ -64,6 +70,82 @@ class AttachmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Attachment
         fields = ["id", "transaction", "file", "created_at", "updated_at"]
+
+
+class AllocationRuleLineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AllocationRuleLine
+        fields = ["id", "bucket", "percent"]
+
+    def validate_percent(self, value):
+        if value < 0 or value > 100:
+            raise serializers.ValidationError("Le pourcentage doit être compris entre 0 et 100.")
+        return value
+
+
+class AllocationRuleSerializer(serializers.ModelSerializer):
+    lines = AllocationRuleLineSerializer(many=True)
+
+    class Meta:
+        model = AllocationRule
+        fields = [
+            "id", "school", "code", "label", "source_type", "cash_box",
+            "is_active", "lines", "created_at", "updated_at",
+        ]
+
+    def validate(self, attrs):
+        lines = attrs.get("lines", [])
+        total = sum((line.get("percent") or Decimal("0.00") for line in lines), Decimal("0.00"))
+        if total > 100:
+            raise serializers.ValidationError({"lines": "La somme des pourcentages dépasse 100."})
+        school = attrs.get("school") or getattr(self.instance, "school", None)
+        cash_box = attrs.get("cash_box")
+        if cash_box and school and cash_box.school_id != school.pk:
+            raise serializers.ValidationError({"cash_box": "Ce compte appartient à un autre établissement."})
+        return attrs
+
+    @db_transaction.atomic
+    def create(self, validated_data):
+        lines = validated_data.pop("lines")
+        rule = AllocationRule.objects.create(**validated_data)
+        for line in lines:
+            AllocationRuleLine.objects.create(rule=rule, **line)
+        return rule
+
+    @db_transaction.atomic
+    def update(self, instance, validated_data):
+        lines = validated_data.pop("lines", None)
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save()
+        if lines is not None:
+            incoming = {line["bucket"]: line["percent"] for line in lines}
+            for line in instance.lines.all():
+                if line.bucket in incoming:
+                    line.percent = incoming.pop(line.bucket)
+                    line.save()
+                elif not line.allocations.exists():
+                    line.delete()
+            for bucket, percent in incoming.items():
+                AllocationRuleLine.objects.create(
+                    rule=instance, bucket=bucket, percent=percent
+                )
+        return instance
+
+
+class AllocationSerializer(serializers.ModelSerializer):
+    signed_amount = serializers.DecimalField(
+        max_digits=14, decimal_places=2, read_only=True
+    )
+
+    class Meta:
+        model = Allocation
+        fields = [
+            "id", "school", "source", "rule", "line", "bucket", "amount",
+            "currency", "cash_box", "status", "is_reversal", "reversal_of",
+            "reason", "signed_amount", "created_at", "updated_at",
+        ]
+        read_only_fields = fields
 
 
 class CashClosureSerializer(serializers.ModelSerializer):
