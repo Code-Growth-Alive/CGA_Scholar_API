@@ -19,53 +19,54 @@ skinparam entity<<external>> {
 ' ---------- Fees ----------
 package "Fees" #FAEEDA {
   entity "fee_item" as fee_item {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
+    school_id : bigint <<FK>>
     label : string
-    section_id : int <<FK>>
+    direction_id : bigint <<FK>>
     is_active : boolean
   }
   entity "fee_scale" as fee_scale {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    fee_item_id : int <<FK>>
-    class_id : int <<FK>>
-    school_year_id : int <<FK>>
+    fee_item_id : bigint <<FK>>
+    school_class_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
     amount : decimal
     currency : string
   }
   entity "installment" as installment {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    fee_scale_id : int <<FK>>
+    fee_scale_id : bigint <<FK>>
     rank : int
     due_date : date
     amount : decimal
   }
   entity "student_debt" as debt {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    student_id : int <<FK>>
-    fee_item_id : int <<FK>>
-    school_year_id : int <<FK>>
+    student_id : bigint <<FK>>
+    fee_item_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
     amount_due : decimal
     currency : string
     discount_amount : decimal
     discount_reason : string
-    discount_approved_by : int <<FK>>
+    discount_approved_by : bigint <<FK>>
   }
 }
 
-entity "transaction" as trx <<external>>
-
 ' ---------- External references ----------
-entity "section" as section <<external>>
-entity "school_class" as class <<external>>
-entity "school_year" as year <<external>>
-entity "student" as student <<external>>
+entity "direction (academic)" as direction <<external>>
+entity "class (academic)" as class <<external>>
+entity "student (academic)" as student <<external>>
+entity "school_year (saas)" as year <<external>>
+entity "user (saas)" as user <<external>>
+entity "transaction (treasury)" as trx <<external>>
 
 ' ---------- Relationships ----------
-section ||--o{ fee_item : offers
+direction |o--o{ fee_item : offers
 fee_item ||--o{ fee_scale : priced
 class ||--o{ fee_scale : applies
 year ||--o{ fee_scale : scopes
@@ -74,37 +75,41 @@ fee_scale ||--o{ installment : split
 student ||--o{ debt : owes
 fee_item ||--o{ debt : for
 year ||--o{ debt : generated_for
-trx |o--o{ debt : pays
+user |o--o{ debt : approves_discount
+trx }o..o{ debt : matches
+
+note bottom of fee_item
+  direction_id NULL = item applies to all
+  directions. Replaces the old section_id.
+end note
 
 note bottom of fee_scale
-  Reference currency; amounts are
-  Decimal(14, 2), never floats.
+  Unique per (fee_item, class, school_year).
+  amount > 0, Decimal(14,2), USD or CDF.
 end note
 
 note bottom of installment
-  Splits a scale into ranked due dates
-  (rank, due_date, amount).
+  Unique per (fee_scale, rank).
 end note
 
 note bottom of debt
-  POST /school-years/{id}/generate-debts
-  creates one debt per student per fee item
-  from the scale; idempotent (never duplicates).
-  Solvency: PAID, PARTIAL, UNPAID, plus an
-  OVERDUE flag when an installment date passed
-  with an unpaid portion.
-  Discounts need a reason and Director
-  approval (discount_approved_by).
-  GET /debts/?outstanding=true returns debts
-  whose net_due exceeds posted payments,
-  including debts from previous school years.
+  Unique per (student, fee_item, school_year):
+  POST /school-years/{id}/generate-debts is
+  idempotent. fee_item and school_year are
+  PROTECTed to preserve financial history.
+  net_due = amount_due - discount_amount.
+  Discounts need a reason and Director approval.
+  Solvency (PAID, PARTIAL, UNPAID) and OVERDUE
+  are derived from POSTED student payments
+  matched on school, student, fee_item,
+  currency and the school-year date window.
+  The link to transaction is logical only:
+  treasury.transaction has no debt_id.
 end note
 
 note bottom of student
   Grey entities are external references,
-  defined in the academic app.
-  Payments and solvency status come from
-  treasury transactions.
+  defined in academic, saas and treasury.
 end note
 
 @enduml
