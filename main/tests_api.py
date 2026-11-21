@@ -1,14 +1,46 @@
 """Tests de fumée de bout en bout pour la couche de routes /api/v1."""
+import json
+import logging
 from datetime import date
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
 from academic.models import Class, Direction, Staff, Student, StudentClassHistory
+from core.logging import JsonFormatter
 from fees.models import FeeItem, FeeScale, StudentDebt
 from saas.models import School, SchoolYear, User, UserSchoolMembership
 from treasury.models import CashBox, Transaction
+
+
+class OpenApiFrenchSchemaTests(SimpleTestCase):
+    def test_every_operation_has_french_summary_description_and_tag(self):
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        operations = [
+            operation
+            for path_item in schema["paths"].values()
+            for method, operation in path_item.items()
+            if method in {"get", "post", "put", "patch", "delete"}
+        ]
+
+        self.assertGreater(len(operations), 0)
+        for operation in operations:
+            self.assertTrue(operation.get("summary"))
+            self.assertTrue(operation.get("description"))
+            self.assertTrue(operation.get("tags"))
+            self.assertNotIn("auth", operation["tags"])
+
+        self.assertIn(
+            "Les paramètres",
+            schema["paths"]["/api/transactions/"]["get"]["description"],
+        )
+        self.assertEqual(
+            schema["paths"]["/api/auth/login/"]["post"]["summary"],
+            "Se connecter",
+        )
+        self.assertIn("Synchronisation", schema["paths"]["/api/sync/upload/"]["post"]["tags"])
 
 
 class ApiSmokeTests(TestCase):
@@ -63,6 +95,20 @@ class ApiSmokeTests(TestCase):
     def test_me_requires_auth(self):
         resp = self.client.get("/api/me/")
         self.assertEqual(resp.status_code, 401)
+
+    def test_request_id_header(self):
+        resp = self.client.get("/api/me/", HTTP_X_REQUEST_ID="correlation-123")
+        self.assertEqual(resp.status_code, 401)
+        self.assertEqual(resp["X-Request-ID"], "correlation-123")
+
+    def test_json_log_formatter(self):
+        record = logging.LogRecord(
+            "core.request", logging.INFO, __file__, 1, "request completed", (), None
+        )
+        record.request_id = "abc123"
+        payload = json.loads(JsonFormatter().format(record))
+        self.assertEqual(payload["request_id"], "abc123")
+        self.assertEqual(payload["message"], "request completed")
 
     def test_student_crud_roundtrip(self):
         self.login()

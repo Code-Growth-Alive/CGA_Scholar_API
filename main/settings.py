@@ -76,6 +76,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "core.logging.RequestIDMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "core.security.SecurityHeadersMiddleware",
@@ -162,16 +163,28 @@ WSGI_APPLICATION = "main.wsgi.application"
 # Base de données
 # ---------------------------------------------------------------------------
 
+DB_ENGINE = os.environ.get("DB_ENGINE", "django.db.backends.sqlite3")
+DB_IS_SQLITE = DB_ENGINE.endswith("sqlite3")
+if not DB_IS_SQLITE:
+    import pymysql
+
+    pymysql.install_as_MySQLdb()
+
 DATABASES = {
     "default": {
-        "ENGINE": os.environ.get("DB_ENGINE", "django.db.backends.sqlite3"),
-        "NAME": os.environ.get("DB_NAME", str(BASE_DIR / "db.sqlite3")),
+        "ENGINE": DB_ENGINE,
+        "NAME": os.environ.get(
+            "DB_NAME", str(BASE_DIR / "db.sqlite3") if DB_IS_SQLITE else "cgascholar"
+        ),
         "USER": os.environ.get("DB_USER", ""),
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", ""),
-        "PORT": os.environ.get("DB_PORT", ""),
-        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        "PORT": os.environ.get("DB_PORT", "" if DB_IS_SQLITE else "3306"),
+        "CONN_MAX_AGE": int(
+            os.environ.get("DB_CONN_MAX_AGE", "0" if DB_IS_SQLITE else "60")
+        ),
         "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {} if DB_IS_SQLITE else {"charset": "utf8mb4"},
     }
 }
 
@@ -291,29 +304,80 @@ SIMPLE_JWT = {
 # Journalisation
 # ---------------------------------------------------------------------------
 
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "DEBUG" if DEBUG else "INFO").upper()
+LOG_FORMAT = os.environ.get("LOG_FORMAT", "console" if DEBUG else "json").lower()
+LOG_FORMATTER = "json" if LOG_FORMAT == "json" else "verbose"
+LOG_DIR = Path(os.environ.get("LOG_DIR", BASE_DIR / "logs"))
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+LOG_MAX_BYTES = int(os.environ.get("LOG_MAX_BYTES", str(10 * 1024 * 1024)))
+LOG_BACKUP_COUNT = int(os.environ.get("LOG_BACKUP_COUNT", "5"))
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
         "verbose": {
-            "format": "[{asctime}] {levelname} {name} {message}",
+            "format": "[{asctime}] {levelname} {name} {request_id} {message}",
             "style": "{",
+            "defaults": {"request_id": "-"},
+        },
+        "json": {
+            "()": "core.logging.JsonFormatter",
         },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "verbose",
+            "formatter": LOG_FORMATTER,
+            "level": LOG_LEVEL,
+        },
+        "file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOG_DIR / "django.log"),
+            "maxBytes": LOG_MAX_BYTES,
+            "backupCount": LOG_BACKUP_COUNT,
+            "encoding": "utf-8",
+            "formatter": LOG_FORMATTER,
+            "level": LOG_LEVEL,
+        },
+        "errors": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOG_DIR / "errors.log"),
+            "maxBytes": LOG_MAX_BYTES,
+            "backupCount": LOG_BACKUP_COUNT,
+            "encoding": "utf-8",
+            "formatter": LOG_FORMATTER,
+            "level": "ERROR",
         },
     },
     "root": {
-        "handlers": ["console"],
-        "level": "INFO",
+        "handlers": ["console", "file", "errors"],
+        "level": LOG_LEVEL,
     },
     "loggers": {
         "django": {
+            "handlers": ["console", "file", "errors"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        "django.request": {
+            "handlers": ["console", "file", "errors"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        "django.server": {
             "handlers": ["console"],
             "level": "WARNING",
+            "propagate": False,
+        },
+        "core.request": {
+            "handlers": ["console", "file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "core.notifications": {
+            "handlers": ["console", "file", "errors"],
+            "level": LOG_LEVEL,
             "propagate": False,
         },
     },
@@ -326,9 +390,19 @@ LOGGING = {
 SPECTACULAR_SETTINGS = {
     "DISABLE_ERRORS_AND_WARNINGS": not DEBUG,
     "TITLE": "API CGA Scholar",
-    "DESCRIPTION": "API REST pour la gestion scolaire CGA Scholar",
+    "DESCRIPTION": (
+        "API REST de CGA Scholar pour la gestion multi-établissements : "
+        "comptes, vie scolaire, frais, trésorerie, paie, synchronisation et imports. "
+        "Les descriptions et résumés des opérations sont en français. "
+        "Les noms de routes, paramètres et champs JSON restent inchangés pour "
+        "préserver le contrat d'intégration."
+    ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "main.openapi.postprocess_french_schema",
+    ],
     "ENUM_NAME_OVERRIDES": {
         "CurrencyEnum": "saas.models.CURRENCY_CHOICES",
         "AttendanceSessionStatusEnum": "attendance.models.ATTENDANCE_SESSION_STATUS_CHOICES",
