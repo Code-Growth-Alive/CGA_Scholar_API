@@ -204,6 +204,47 @@ class SyncTests(NewFeatureBase):
         self.assertEqual(changes.status_code, 200, changes.content)
         self.assertTrue(any(item["entity"] == "student" for item in changes.data["changes"]))
 
+    def test_synced_payment_waits_for_approval_before_allocation(self):
+        self.login("dir")
+        change = {
+            "client_uuid": "uuid-payment-1",
+            "entity": "transaction",
+            "operation": "create",
+            "payload": {
+                "cash_box": self.box.id,
+                "student": self.student.id,
+                "fee_item": self.item.id,
+                "amount": "100.00",
+                "currency": "USD",
+            },
+        }
+        response = self.client.post(
+            "/api/sync/upload/",
+            {"batch_id": "batch-payment-1", "changes": [change]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.data["summary"]["APPLIED"], 1)
+
+        synced_transaction = Transaction.objects.get(
+            pk=response.data["records"][0]["entity_id"]
+        )
+        self.assertRegex(synced_transaction.number, r"^REC-P-\d{4}-\d{6}$")
+        self.assertEqual(
+            synced_transaction.status, Transaction.Status.PENDING_APPROVAL
+        )
+        self.assertFalse(Allocation.objects.filter(source=synced_transaction).exists())
+
+        approved = self.client.post(
+            f"/api/transactions/{synced_transaction.pk}/approve/"
+        )
+        self.assertEqual(approved.status_code, 200, approved.content)
+        self.assertEqual(
+            Transaction.objects.get(pk=synced_transaction.pk).status,
+            Transaction.Status.POSTED,
+        )
+        self.assertEqual(Allocation.objects.filter(source=synced_transaction).count(), 2)
+
 
 class BulkImportTests(NewFeatureBase):
     def test_csv_preview_commit_and_history(self):
@@ -313,6 +354,22 @@ class MultiSchoolTests(NewFeatureBase):
         reset = self.client.delete("/api/me/active-school/")
         self.assertEqual(reset.status_code, 200, reset.content)
         self.assertEqual(reset.data["user"]["active_school"]["id"], self.school.id)
+
+    def test_create_without_school_uses_selected_school(self):
+        self.login()
+        response = self.client.post(
+            "/api/students/",
+            {
+                "username": "selected-school-student",
+                "first_name": "Aline",
+                "last_name": "Test",
+            },
+            format="json",
+            HTTP_X_SCHOOL_ID=self.other_school.id,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        student = Student.objects.get(username="selected-school-student")
+        self.assertEqual(student.school_id, self.other_school.id)
 
     def test_owner_manages_memberships_without_escalation(self):
         self.login()

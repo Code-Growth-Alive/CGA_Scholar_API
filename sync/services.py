@@ -1,7 +1,8 @@
 import logging
 
 from django.apps import apps
-from django.db import transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from academic.serializers import StudentSerializer
@@ -9,7 +10,6 @@ from attendance.models import AttendanceSession
 from attendance.serializers import AttendanceLineSerializer
 from core.views import resolve_related_school
 from treasury.serializers import TransactionSerializer
-from treasury.services import allocate_transaction
 
 from .models import SyncAppliedUuid, SyncChange
 
@@ -146,7 +146,6 @@ def apply_change(school_id, user, change):
                 payload["school"] = school_id
                 payload["type"] = "STUDENT_PAYMENT"
                 payload["created_by"] = user
-                payload["status"] = "PENDING"
                 idem = payload.get("idempotency_key")
                 if idem:
                     existing_tx = model.objects.filter(
@@ -164,9 +163,17 @@ def apply_change(school_id, user, change):
                 instance, data=payload, partial=instance is not None
             )
             serializer.is_valid(raise_exception=True)
-            obj = serializer.save()
-            if entity == "transaction" and obj.status == "PENDING":
-                allocate_transaction(obj.pk, actor=user)
+            if entity == "transaction":
+                obj = serializer.save(
+                    created_by=user,
+                    number=model.allocate_number(
+                        serializer.validated_data["cash_box"],
+                        model.Type.STUDENT_PAYMENT,
+                    ),
+                    status=model.Status.PENDING_APPROVAL,
+                )
+            else:
+                obj = serializer.save()
             SyncAppliedUuid.objects.create(
                 school_id=school_id,
                 client_uuid=client_uuid,
@@ -178,7 +185,12 @@ def apply_change(school_id, user, change):
             "entity_id": str(obj.pk),
             "detail": {"message": "Appliqué."},
         }
-    except Exception as exc:
+    except (
+        serializers.ValidationError,
+        DjangoValidationError,
+        IntegrityError,
+        ValueError,
+    ) as exc:
         logger.warning("Sync rejected %s/%s: %s", entity, client_uuid, exc)
         return {
             "status": "REJECTED",

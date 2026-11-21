@@ -82,6 +82,7 @@ class SuperAdminDashboardTests(TestCase):
         self.assertEqual(resp.data["results"][0]["plan"], "PRO")
 
     def test_activity(self):
+        AuditLog.objects.all().delete()
         AuditLog.objects.create(
             user=User.objects.get(username="admin"),
             school=self.school,

@@ -187,7 +187,7 @@ class SchoolScopedViewSetMixin:
             if school_ids is not None and len(school_ids) == 1:
                 data["school"] = next(iter(school_ids))
                 return next(iter(school_ids))
-            active_school_id = resolve_active_school_id(request)
+            active_school_id = resolve_active_school_id(self.request)
             if active_school_id is not None:
                 data["school"] = active_school_id
             return active_school_id
@@ -230,7 +230,15 @@ class SchoolScopedViewSetMixin:
                 )
 
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
+        data = request.data
+        model = self.get_serializer_class().Meta.model
+        if hasattr(model, "school") and "school" not in data:
+            active_school_id = resolve_active_school_id(request)
+            if active_school_id is not None:
+                data = data.copy()
+                data["school"] = active_school_id
+
+        serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
         self._validate_tenant_payload(serializer, creating=True)
         self.perform_create(serializer)
