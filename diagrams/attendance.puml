@@ -19,44 +19,50 @@ skinparam entity<<external>> {
 ' ---------- Attendance ----------
 package "Attendance" #E1F5EE {
   entity "attendance_session" as session {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    direction_id : int <<FK>>
-    school_year_id : int <<FK>>
+    school_id : bigint <<FK>>
+    direction_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
     date : date
     status : string
-    opened_by : int <<FK>>
+    holiday_override : boolean
+    opened_by : bigint <<FK>>
     validated_at : datetime
-    validated_by : int <<FK>>
+    validated_by : bigint <<FK>>
   }
   entity "attendance_line" as line {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    session_id : int <<FK>>
-    staff_id : int <<FK>>
+    session_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     status : string
     arrival_time : time
     reason : string
   }
   entity "attendance_correction" as correction {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    line_id : int <<FK>>
+    line_id : bigint <<FK>>
     old_status : string
     new_status : string
     reason : string
-    corrected_by : int <<FK>>
+    corrected_by : bigint <<FK>>
+    corrected_at : datetime
   }
 }
 
 ' ---------- External references ----------
-entity "section" as section <<external>>
-entity "staff" as staff <<external>>
-entity "user" as user <<external>>
+entity "direction (academic)" as direction <<external>>
+entity "staff (academic)" as staff <<external>>
+entity "user (saas)" as user <<external>>
+entity "school_year (saas)" as year <<external>>
 
 ' ---------- Relationships ----------
-section ||--o{ session : holds
+direction ||--o{ session : holds
+year ||--o{ session : scopes
 user |o--o{ session : opens
+user |o--o{ session : validates
 session ||--o{ line : lists
 staff ||--o{ line : marked
 line ||--o{ correction : amends
@@ -64,38 +70,37 @@ user |o--o{ correction : corrects
 
 note bottom of session
   Unique per (direction, date).
-  status: OPEN -> VALIDATED (locks the session).
+  school_year is protected from deletion.
+  status: OPEN -> VALIDATED locks the session.
   Only the Director can unlock a validated
-  session or correct it afterwards; a
-  Supervisor cannot delete it.
-  Lines are generated for all active TEACHER
-  staff of the section.
+  session or correct it afterwards.
+  holiday_override flags a non-school day.
+  Lines are generated for active TEACHER staff
+  of the direction (NULL direction = all).
 end note
 
 note bottom of line
+  Unique per (session, staff).
   status: PRESENT, ABSENT, LATE.
   LATE requires arrival_time, ABSENT may carry
-  a reason. Batched, idempotent updates so a
-  client can replay ticks after a network drop.
+  a reason. Edits are blocked while the session
+  is locked; replayed offline updates are
+  deduplicated by the sync app (client_uuid).
 end note
 
 note bottom of correction
-  Post-validation corrections only; every
-  change is also written to audit_log.
+  Post-validation correction audit:
+  old_status -> new_status, mandatory reason,
+  actor (corrected_by) and corrected_at.
+  Every change is also written to audit_log.
+  Attendance rate = (present + late) / sessions
+  in the period; late days are also reported.
 end note
 
 note bottom of staff
   Grey entities are external references,
-  defined in the academic (section, staff)
-  and saas (user) apps.
-  Inactive staff do not appear in new
-  sessions but remain in history.
-end note
-
-note bottom of correction
-  Attendance rate = (present + late)
-  / session days in the period; late days
-  are also reported separately.
+  defined in academic (direction, staff)
+  and saas (user, school_year) apps.
 end note
 
 @enduml
