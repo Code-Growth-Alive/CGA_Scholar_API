@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    ActiveSchoolView,
     ChangePasswordView,
     FeatureViewSet,
     ForgotPasswordView,
@@ -9,9 +10,19 @@ from .views import (
     MeView,
     LogoutView,
     PlanViewSet,
+    PlatformOverviewView,
+    PlatformOwnerListView,
+    PlatformPlanCreateView,
+    PlatformPromoterCreateView,
+    PlatformSchoolOwnerView,
+    PlatformSchoolToggleView,
+    PlatformUserListView,
+    PublicPlanListView,
+    PublicSchoolListView,
     RefreshView,
     RegisterView,
     ResetPasswordView,
+    SchoolMembershipViewSet,
     SchoolSettingsViewSet,
     SchoolViewSet,
     SchoolYearViewSet,
@@ -40,5 +51,44 @@ urlpatterns = [
     path("auth/forgot-password/", ForgotPasswordView.as_view(), name="forgot-password"),
     path("auth/reset-password/", ResetPasswordView.as_view(), name="reset-password"),
     path("me/", MeView.as_view(), name="me"),
+    path("me/active-school/", ActiveSchoolView.as_view(), name="me-active-school"),
+    path("public/plans/", PublicPlanListView.as_view(), name="public-plan-list"),
+    path("public/schools/", PublicSchoolListView.as_view(), name="public-school-list"),
+    path("platform/overview/", PlatformOverviewView.as_view(), name="platform-overview"),
+    path("platform/owners/", PlatformOwnerListView.as_view(), name="platform-owner-list"),
+    path("platform/users/", PlatformUserListView.as_view(), name="platform-user-list"),
+    path("platform/plans/", PlatformPlanCreateView.as_view(), name="platform-plan-create"),
+    path(
+        "platform/schools/<int:pk>/activate/",
+        PlatformSchoolToggleView.as_view(action_name="activate"),
+        name="platform-school-activate",
+    ),
+    path(
+        "platform/schools/<int:pk>/deactivate/",
+        PlatformSchoolToggleView.as_view(action_name="deactivate"),
+        name="platform-school-deactivate",
+    ),
+    path(
+        "platform/schools/<int:pk>/owner/",
+        PlatformSchoolOwnerView.as_view(),
+        name="platform-school-owner",
+    ),
+    path(
+        "platform/schools/<int:pk>/promoter/",
+        PlatformPromoterCreateView.as_view(),
+        name="platform-school-promoter",
+    ),
+    path(
+        "schools/<int:school_pk>/memberships/",
+        SchoolMembershipViewSet.as_view({"get": "list", "post": "create"}),
+        name="school-membership-list",
+    ),
+    path(
+        "schools/<int:school_pk>/memberships/<int:pk>/",
+        SchoolMembershipViewSet.as_view(
+            {"get": "retrieve", "patch": "partial_update", "delete": "destroy"}
+        ),
+        name="school-membership-detail",
+    ),
     path("", include(router.urls)),
 ]
