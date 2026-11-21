@@ -1,170 +1,221 @@
 @startuml cga_scholar_v1_erd
-title CGA Scholar V1 - Data model (key fields only)
+title CGA Scholar - Data model (key fields only)
 
 hide circle
 skinparam linetype ortho
 skinparam shadowing false
 skinparam roundcorner 8
-skinparam defaultFontSize 12
+skinparam defaultFontSize 11
 skinparam entity {
   BackgroundColor #FFFFFF
   BorderColor #5F5E5A
 }
 
-' ---------- SaaS and tenancy ----------
-package "SaaS and tenancy" #F1EFE8 {
+' ---------- SaaS, tenancy and platform ----------
+package "SaaS, tenancy and platform" #F1EFE8 {
   entity "school" as school {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    legal_name : string
-    logo : string
-    email : string
-    active_currencies : string
+    name : string
+    active_currencies : json
+    owner_id : bigint <<FK>>
+    is_active : boolean
   }
   entity "user" as user {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    username : string
+    username : string <<UNIQUE>>
     role : string
+    is_active : boolean
     failed_attempts : int
     locked_until : datetime
   }
   entity "user_school_membership" as membership {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    user_id : int <<FK>>
-    school_id : int <<FK>>
-    direction_id : int <<FK>>
-    cash_box_id : int <<FK>>
+    user_id : bigint <<FK>>
+    school_id : bigint <<FK>>
+    direction_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
+    role : varchar(30)
     is_primary : boolean
+    is_active : boolean
+  }
+  entity "school_year" as year {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    name : string
+    start_date : date
+    end_date : date
+    is_active : boolean
+  }
+  entity "school_settings" as settings {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    outflow_approval_threshold_usd : decimal
+    outflow_approval_threshold_cdf : decimal
+    overpayment_policy : string
+    paper_size : string
   }
   entity "plan" as plan {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    code : string
+    code : string <<UNIQUE>>
+    name : string
   }
   entity "feature" as feature {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    code : string
+    code : string <<UNIQUE>>
+    name : string
   }
-  entity "school_subscription" as subscription {
-    *id : int <<PK>>
+  entity "subscription" as subscription {
+    *id : bigint <<PK>>
     --
-    plan_id : int <<FK>>
-    starts_on : date
-    ends_on : date
+    school_id : bigint <<FK>>
+    plan_id : bigint <<FK>>
+    start_date : date
+    end_date : date
   }
-  entity "audit_log" as audit {
-    *id : int <<PK>>
+  entity "audit_log (core)" as audit {
+    *id : bigint <<PK>>
     --
+    user_id : bigint <<FK>>
+    school_id : bigint <<FK>>
     action : string
     entity : string
+    entity_id : string
     timestamp : datetime
+  }
+  entity "sequence_counter (core)" as seq {
+    *id : bigint <<PK>>
+    --
+    scope : string
+    year : int
+    last_value : int
   }
 }
 
 ' ---------- Academic structure and people ----------
 package "Academic structure and people" #EEEDFE {
-  entity "school_year" as year {
-    *id : int <<PK>>
+  entity "direction" as direction {
+    *id : bigint <<PK>>
     --
-    label : string
-    start : date
-    end : date
-    is_active : boolean
-  }
-  entity "section" as section {
-    *id : int <<PK>>
-    --
+    school_id : bigint <<FK>>
     code : string
-    label : string
+    name : string
   }
-  entity "school_class" as class {
-    *id : int <<PK>>
+  entity "class" as class {
+    *id : bigint <<PK>>
     --
-    section_id : int <<FK>>
+    direction_id : bigint <<FK>>
+    name : string
     level : string
     option : string
   }
   entity "staff" as staff {
-    *id : int <<PK>>
+    *user_ptr_id : bigint <<PK,FK>>
     --
-    last_name : string
+    employee_number : string <<UNIQUE>>
     staff_type : string
-    employee_number : string
+    school_id : bigint <<FK>>
+    direction_id : bigint <<FK>>
     is_active : boolean
-  }
-  entity "assignment" as assignment {
-    *id : int <<PK>>
-    --
-    staff_id : int <<FK>>
-    class_id : int <<FK>>
-    school_year_id : int <<FK>>
-    subject : string
   }
   entity "student" as student {
-    *id : int <<PK>>
+    *user_ptr_id : bigint <<PK,FK>>
     --
-    student_number : string
-    last_name : string
+    matricule : string <<UNIQUE>>
+    school_id : bigint <<FK>>
     is_active : boolean
+  }
+  entity "student_class_history" as history {
+    *id : bigint <<PK>>
+    --
+    student_id : bigint <<FK>>
+    school_class_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
+    start_date : date
+    end_date : date
+  }
+  entity "assignment" as assignment {
+    *id : bigint <<PK>>
+    --
+    staff_id : bigint <<FK>>
+    school_class_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
+    subject : string
   }
 }
 
 ' ---------- Attendance ----------
 package "Attendance" #E1F5EE {
   entity "attendance_session" as session {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    direction_id : int <<FK>>
-    school_year_id : int <<FK>>
+    school_id : bigint <<FK>>
+    direction_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
     date : date
     status : string
-    validated_by : int <<FK>>
+    holiday_override : boolean
   }
   entity "attendance_line" as line {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    session_id : int <<FK>>
-    staff_id : int <<FK>>
+    session_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     status : string
     arrival_time : time
+  }
+  entity "attendance_correction" as correction {
+    *id : bigint <<PK>>
+    --
+    line_id : bigint <<FK>>
+    old_status : string
+    new_status : string
+    reason : string
+    corrected_at : datetime
   }
 }
 
 ' ---------- Fees ----------
 package "Fees" #FAEEDA {
   entity "fee_item" as fee_item {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
+    school_id : bigint <<FK>>
     label : string
-    section_id : int <<FK>>
+    direction_id : bigint <<FK>>
+    is_active : boolean
   }
   entity "fee_scale" as fee_scale {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    fee_item_id : int <<FK>>
-    class_id : int <<FK>>
-    school_year_id : int <<FK>>
+    fee_item_id : bigint <<FK>>
+    school_class_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
     amount : decimal
     currency : string
   }
   entity "installment" as installment {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    fee_scale_id : int <<FK>>
+    fee_scale_id : bigint <<FK>>
     rank : int
     due_date : date
     amount : decimal
   }
   entity "student_debt" as debt {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    student_id : int <<FK>>
-    fee_item_id : int <<FK>>
-    school_year_id : int <<FK>>
+    student_id : bigint <<FK>>
+    fee_item_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
     amount_due : decimal
+    currency : string
     discount_amount : decimal
   }
 }
@@ -172,149 +223,357 @@ package "Fees" #FAEEDA {
 ' ---------- Treasury ----------
 package "Treasury" #FAECE7 {
   entity "cash_box" as box {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
+    school_id : bigint <<FK>>
     code : string
-    section_id : int <<FK>>
+    label : string
+    direction_id : bigint <<FK>>
+    cashier_id : bigint <<FK,UNIQUE>>
+    is_active : boolean
   }
   entity "expense_category" as category {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
+    school_id : bigint <<FK>>
     label : string
+    direction_id : bigint <<FK>>
+    is_active : boolean
+  }
+  entity "exchange_rate" as rate {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    date : date
+    source_currency : string
+    target_currency : string
+    rate : decimal
   }
   entity "transaction" as trx {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    cash_box_id : int <<FK>>
+    school_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
     type : string
     number : string
+    date : date
     amount : decimal
     currency : string
-    exchange_rate : decimal
+    exchange_rate_id : bigint <<FK>>
+    method : string
+    student_id : bigint <<FK>>
+    fee_item_id : bigint <<FK>>
+    category_id : bigint <<FK>>
+    allocation_bucket : string
     status : string
-    reversal_of_id : int <<FK>>
+    reversal_of_id : bigint <<FK>>
     idempotency_key : string
+    posted_at : datetime
+  }
+  entity "attachment" as attachment {
+    *id : bigint <<PK>>
+    --
+    transaction_id : bigint <<FK>>
+    file : string
   }
   entity "cash_closure" as closure {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    cash_box_id : int <<FK>>
+    school_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
     date : date
+    currency : string
     counted_balance : decimal
     gap : decimal
   }
-  entity "exchange_rate" as rate {
-    *id : int <<PK>>
+  entity "allocation_rule" as rule {
+    *id : bigint <<PK>>
     --
-    date : date
-    source_currency : string
-    rate : decimal
+    school_id : bigint <<FK>>
+    code : string
+    label : string
+    source_type : string
+    cash_box_id : bigint <<FK>>
+    is_active : boolean
   }
-  entity "printed_piece" as piece {
-    *id : int <<PK>>
+  entity "allocation_rule_line" as rule_line {
+    *id : bigint <<PK>>
     --
-    transaction_id : int <<FK>>
-    print_count : int
+    rule_id : bigint <<FK>>
+    bucket : string
+    percent : decimal
+  }
+  entity "allocation" as allocation {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    source_id : bigint <<FK>>
+    rule_id : bigint <<FK>>
+    line_id : bigint <<FK>>
+    bucket : string
+    amount : decimal
+    currency : string
+    cash_box_id : bigint <<FK>>
+    status : string
+    is_reversal : boolean
+    reversal_of_id : bigint <<FK>>
   }
 }
 
 ' ---------- Payroll ----------
 package "Payroll" #E6F1FB {
   entity "salary_contract" as contract {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    staff_id : int <<FK>>
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     base_amount : decimal
     currency : string
+    start_date : date
+    end_date : date
+    is_active : boolean
   }
   entity "salary_advance" as advance {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    staff_id : int <<FK>>
-    transaction_id : int <<FK>>
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     amount : decimal
+    currency : string
+    date : date
+    transaction_id : bigint <<FK>>
+    recovery_plan : string
     remaining : decimal
   }
   entity "payslip" as payslip {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    staff_id : int <<FK>>
-    transaction_id : int <<FK>>
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     period : string
     gross : decimal
+    deductions : decimal
+    advance_recovered : decimal
     net : decimal
+    currency : string
     status : string
+    transaction_id : bigint <<FK>>
   }
-  entity "advance_recovery" as recovery {
-    *id : int <<PK>>
+  entity "payslip_line" as payslip_line {
+    *id : bigint <<PK>>
     --
-    advance_id : int <<FK>>
-    payslip_id : int <<FK>>
+    payslip_id : bigint <<FK>>
+    label : string
+    type : string
     amount : decimal
   }
 }
 
-' ---------- Relationships ----------
+' ---------- Synchronization ----------
+package "Synchronization" #DDEBF7 {
+  entity "sync_device" as device {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    device_id : uuid
+    label : string
+    user_id : bigint <<FK>>
+    last_seen_at : datetime
+  }
+  entity "sync_change" as change {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    entity : string
+    entity_id : string
+    operation : string
+    revision : bigint
+    payload : json
+    client_uuid : string
+  }
+  entity "sync_batch" as batch {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    batch_id : string
+    device_id : bigint <<FK>>
+    status : string
+    summary : json
+  }
+  entity "sync_inbound_record" as inbound {
+    *id : bigint <<PK>>
+    --
+    batch_id : bigint <<FK>>
+    client_uuid : string
+    entity : string
+    status : string
+    entity_id : string
+    detail : json
+  }
+  entity "sync_applied_uuid" as applied_uuid {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    client_uuid : string
+    entity : string
+    entity_id : string
+  }
+}
+
+' ---------- Bulk import ----------
+package "Bulk import" #E8F5E9 {
+  entity "bulk_import_job" as job {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    kind : string
+    filename : string
+    status : string
+    summary : json
+  }
+  entity "bulk_import_row" as row {
+    *id : bigint <<PK>>
+    --
+    job_id : bigint <<FK>>
+    row_number : int
+    raw : json
+    normalized : json
+    errors : json
+    status : string
+    entity_id : string
+  }
+}
+
+' ---------- Relationships: SaaS and people ----------
+user |o--o{ school : owns
 school ||--o{ membership : scopes
 user ||--o{ membership : belongs_to
+direction |o--o{ membership : limits
+box |o--o{ membership : limits
 school ||--o{ year : runs
-school ||--o{ section : has
+school ||--o{ settings : configures
 school ||--o{ subscription : subscribes
-school ||--o{ rate : sets
-school ||--o{ audit : traces
 plan ||--o{ subscription : grants
 plan }o--o{ feature : includes
+subscription }o--o{ feature : extra
+school |o--o{ audit : traces
+user |o--o{ audit : performs
 
-section ||--o{ class : contains
-section ||--|| box : owns
-box |o--o{ membership : assigned
-class ||--o{ student : enrols
+user ||--|| staff : "parent link"
+user ||--|| student : "parent link"
+school ||--o{ direction : has
+direction ||--o{ class : contains
+direction |o--o{ staff : staffs
+school ||--o{ staff : employs
+school ||--o{ student : enrols
 staff ||--o{ assignment : teaches
 class ||--o{ assignment : receives
 year ||--o{ assignment : scopes
+student ||--o{ history : tracked
+class ||--o{ history : places
+year ||--o{ history : scopes
 
-section ||--o{ session : holds
+' ---------- Relationships: attendance and fees ----------
+direction ||--o{ session : holds
+year ||--o{ session : scopes
 session ||--o{ line : lists
 staff ||--o{ line : marked
+line ||--o{ correction : amends
+user |o--o{ correction : corrects
 
+direction |o--o{ fee_item : offers
 fee_item ||--o{ fee_scale : priced
 class ||--o{ fee_scale : applies
+year ||--o{ fee_scale : scopes
 fee_scale ||--o{ installment : split
 student ||--o{ debt : owes
 fee_item ||--o{ debt : for
+year ||--o{ debt : generated_for
+user |o--o{ debt : approves_discount
+trx }o..o{ debt : matches
 
+' ---------- Relationships: treasury and payroll ----------
+direction ||--o{ box : owns
+direction |o--o{ category : scopes
 box ||--o{ trx : records
 student |o--o{ trx : pays
 fee_item |o--o{ trx : settles
 category |o--o{ trx : classifies
+rate |o--o{ trx : converts
 trx |o--o| trx : reverses
-trx ||--o{ piece : printed
+trx ||--o{ attachment : attached
 box ||--o{ closure : closes
+box |o--o{ rule : scopes
+rule ||--o{ rule_line : contains
+trx ||--o{ allocation : allocates
+rule ||--o{ allocation : applied_by
+rule_line |o--o{ allocation : used_by
+box ||--o{ allocation : holds_funds
+allocation |o--o| allocation : reverses
 
 staff ||--o{ contract : paid_under
 staff ||--o{ advance : requests
 staff ||--o{ payslip : receives
-advance ||--o{ recovery : recovered_by
-payslip ||--o{ recovery : deducts
+payslip ||--o{ payslip_line : itemized
 advance }o--|| trx : outflow
 payslip }o--o| trx : paid_by
+advance }o..o{ payslip : recovered_on
 
-note bottom of trx
-  Append-only ledger.
-  Types: STUDENT_PAYMENT, OTHER_INCOME, EXPENSE,
-  BANK_DEPOSIT, SALARY_PAYMENT, SALARY_ADVANCE.
-  Corrections via reversal_of_id, never edit or delete.
-end note
+' ---------- Relationships: sync and bulk ----------
+school ||--o{ device : registers
+user |o--o{ device : uses
+school ||--o{ change : emits
+school ||--o{ batch : receives
+device |o--o{ batch : uploads
+batch ||--o{ inbound : contains
+school ||--o{ applied_uuid : tracks
+school ||--o{ job : owns
+job ||--o{ row : contains
 
 note bottom of school
-  Tenant root. Querysets are filtered server-side
-  by school membership; cga_admin can see all
-  schools.
+  Tenant root. Querysets are filtered by school
+  membership through TENANT_FK_PATHS; writes are
+  fail-closed. cga_admin can see all schools.
 end note
 
-note bottom of membership
-  Unique (user, school). Optional direction and
-  cash_box fields enforce operational isolation.
+note bottom of seq
+  (scope, year) only. Numbering scope encodes
+  transaction prefix and direction letter,
+  for example REC-P.
+end note
+
+note bottom of trx
+  Append-only ledger. Types: STUDENT_PAYMENT,
+  OTHER_INCOME, EXPENSE, BANK_DEPOSIT,
+  SALARY_PAYMENT, SALARY_ADVANCE. Corrections
+  use reversal_of_id; idempotency_key is unique
+  per school. Allocation bucket drives the
+  personnel / operations reconciliation.
+end note
+
+note bottom of allocation
+  Append-only. Seeded SCHOOL_FEES rule allocates
+  60% PERSONNEL / 40% OPERATIONS; other revenue
+  categories use their own configurable rules.
+  Reversals are new rows, never edits.
+end note
+
+note bottom of change
+  Incremental change log indexed by
+  (school, entity, entity_id, revision).
+end note
+
+note bottom of batch
+  batch_id is unique per school: retries return
+  the original result. Each line records
+  APPLIED, CONFLICT or REJECTED; client_uuid is
+  tracked in sync_applied_uuid to prevent replays.
+end note
+
+note bottom of job
+  Imports are previewed and validated row by row
+  before commit; rows keep raw, normalized and
+  errors for correction and audit.
 end note
 
 @enduml
