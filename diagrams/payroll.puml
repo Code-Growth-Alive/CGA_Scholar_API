@@ -19,29 +19,33 @@ skinparam entity<<external>> {
 ' ---------- Payroll ----------
 package "Payroll" #E6F1FB {
   entity "salary_contract" as contract {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    staff_id : int <<FK>>
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     base_amount : decimal
     currency : string
     start_date : date
     end_date : date
+    is_active : boolean
   }
   entity "salary_advance" as advance {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    staff_id : int <<FK>>
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     amount : decimal
     currency : string
     date : date
-    transaction_id : int <<FK>>
+    transaction_id : bigint <<FK>>
     recovery_plan : string
     remaining : decimal
   }
   entity "payslip" as payslip {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    staff_id : int <<FK>>
+    school_id : bigint <<FK>>
+    staff_id : bigint <<FK>>
     period : string
     gross : decimal
     deductions : decimal
@@ -50,28 +54,21 @@ package "Payroll" #E6F1FB {
     currency : string
     status : string
     number : string
-    transaction_id : int <<FK>>
+    transaction_id : bigint <<FK>>
   }
   entity "payslip_line" as payslip_line {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    payslip_id : int <<FK>>
+    payslip_id : bigint <<FK>>
     label : string
     type : string
-    amount : decimal
-  }
-  entity "advance_recovery" as recovery {
-    *id : int <<PK>>
-    --
-    advance_id : int <<FK>>
-    payslip_id : int <<FK>>
     amount : decimal
   }
 }
 
 ' ---------- External references ----------
-entity "staff" as staff <<external>>
-entity "transaction" as trx <<external>>
+entity "staff (academic)" as staff <<external>>
+entity "transaction (treasury)" as trx <<external>>
 
 ' ---------- Relationships ----------
 staff ||--o{ contract : paid_under
@@ -79,52 +76,48 @@ staff ||--o{ advance : requests
 staff ||--o{ payslip : receives
 
 payslip ||--o{ payslip_line : itemized
-advance ||--o{ recovery : recovered_by
-payslip ||--o{ recovery : deducts
 advance }o--|| trx : outflow
 payslip }o--o| trx : paid_by
+advance }o..o{ payslip : recovered_on
 
 note bottom of contract
-  One active contract per staff
-  (start_date / end_date).
+  Unique per (staff, start_date).
+  save() deactivates other contracts of the
+  same staff: at most one active contract.
 end note
 
 note bottom of advance
-  Recorded as a cash outflow
+  Recorded as a PROTECTed cash outflow
   (type SALARY_ADVANCE) subject to the
-  approval threshold. remaining carries over
-  month to month; recovery never exceeds
-  the payslip net.
+  approval threshold. amount > 0; remaining
+  defaults to amount and carries over.
+  recovery_plan: FULL_NEXT_PAYSLIP or
+  INSTALLMENTS. Recovery is not a separate
+  table: it is payslip.advance_recovered plus
+  salary_advance.remaining.
 end note
 
 note bottom of payslip
-  period is YYYY-MM, one payslip per staff
-  per month.
+  period is YYYY-MM, unique per (staff, period).
+  net = max(0, gross - deductions -
+  advance_recovered), recomputed on save.
   Workflow: DRAFT -> APPROVED (Director)
-  -> PAID (creates a SALARY_PAYMENT transaction
-  on the correct cash box).
-  Immutable once APPROVED; corrections go
-  through a reversal.
-  net = gross - deductions - advance_recovered.
+  -> PAID, creating a SALARY_PAYMENT
+  transaction with allocation_bucket=PERSONNEL.
+  IMMUTABLE_FIELDS (school, staff, period,
+  gross, deductions, advance_recovered,
+  currency) freeze once APPROVED or PAID.
 end note
 
 note bottom of payslip_line
   Allowances, bonuses and deductions:
-  type EARNING or DEDUCTION.
-end note
-
-note bottom of recovery
-  One row per advance recovered from a
-  payslip; the unrecovered remainder stays on
-  salary_advance.remaining and carries to the
-  next month.
+  type EARNING or DEDUCTION, amount > 0.
 end note
 
 note bottom of staff
   Grey entities are external references:
-  staff is defined in the academic app,
-  transaction in the treasury app
-  (SALARY_ADVANCE and SALARY_PAYMENT rows).
+  staff from academic, transaction from
+  treasury (SALARY_ADVANCE / SALARY_PAYMENT).
 end note
 
 @enduml
