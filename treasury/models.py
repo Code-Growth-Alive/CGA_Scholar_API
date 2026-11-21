@@ -147,6 +147,15 @@ class Transaction(SchoolScopedModel):
         related_name="transactions",
     )
     payroll_ref = models.CharField(max_length=50, null=True, blank=True)
+    allocation_bucket = models.CharField(
+        max_length=20,
+        choices=[
+            ("PERSONNEL", "Personnel"),
+            ("OPERATIONS", "Fonctionnement"),
+        ],
+        null=True,
+        blank=True,
+    )
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.POSTED
     )
@@ -161,6 +170,13 @@ class Transaction(SchoolScopedModel):
 
     class Meta:
         unique_together = ["cash_box", "number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "idempotency_key"],
+                condition=models.Q(idempotency_key__isnull=False),
+                name="unique_school_transaction_idempotency",
+            )
+        ]
         indexes = [
             models.Index(fields=["school", "date"]),
             models.Index(fields=["school", "idempotency_key"]),
@@ -235,6 +251,20 @@ class Transaction(SchoolScopedModel):
                 "Incompatibilité de direction : cette catégorie de dépense appartient à une autre direction que celle de la caisse."
             )
 
+    def _check_school_scope(self):
+        if not self.school_id:
+            return
+        for field, related in (
+            ("cash_box", self.cash_box),
+            ("student", self.student),
+            ("fee_item", self.fee_item),
+            ("category", self.category),
+        ):
+            if related is not None and getattr(related, "school_id", None) != self.school_id:
+                raise ValidationError(
+                    f"Incompatibilité d'établissement : {field} n'appartient pas à cette école."
+                )
+
     def save(self, *args, **kwargs):
         if self.pk:
             original = Transaction.objects.get(pk=self.pk)
@@ -245,6 +275,7 @@ class Transaction(SchoolScopedModel):
         if self.reversal_of and not self.reason:
             raise ValidationError("Un extourne nécessite un motif.")
         self._check_direction_scope()
+        self._check_school_scope()
         super().save(*args, **kwargs)
 
     def clean(self):
@@ -290,6 +321,140 @@ class CashClosure(SchoolScopedModel):
     def save(self, *args, **kwargs):
         self.gap = self.counted_balance - self.theoretical_balance
         super().save(*args, **kwargs)
+
+
+class AllocationRule(SchoolScopedModel):
+    """Règle d'affectation configurable par catégorie de recette et par école."""
+
+    class Code(models.TextChoices):
+        SCHOOL_FEES = "SCHOOL_FEES", "Frais scolaires"
+        OTHER_INCOME = "OTHER_INCOME", "Autres recettes"
+
+    code = models.CharField(max_length=40)
+    label = models.CharField(max_length=100)
+    source_type = models.CharField(
+        max_length=20, choices=Transaction.Type.choices, null=True, blank=True
+    )
+    cash_box = models.ForeignKey(
+        CashBox,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="allocation_rules",
+    )
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        unique_together = ["school", "code"]
+        verbose_name = "règle d'affectation"
+        verbose_name_plural = "règles d'affectation"
+
+    def __str__(self):
+        return f"{self.label} ({self.school})"
+
+    def clean(self):
+        if self.cash_box_id and self.school_id and self.cash_box.school_id != self.school_id:
+            raise ValidationError("Le compte associé appartient à un autre établissement.")
+        if self.is_active:
+            total = sum((line.percent for line in self.lines.all()), Decimal("0.00"))
+            if total > 100:
+                raise ValidationError("La somme des pourcentages ne peut pas dépasser 100.")
+
+
+class AllocationRuleLine(models.Model):
+    class Bucket(models.TextChoices):
+        PERSONNEL = "PERSONNEL", "Personnel"
+        OPERATIONS = "OPERATIONS", "Fonctionnement"
+
+    rule = models.ForeignKey(
+        AllocationRule, on_delete=models.CASCADE, related_name="lines"
+    )
+    bucket = models.CharField(max_length=20, choices=Bucket.choices)
+    percent = models.DecimalField(max_digits=5, decimal_places=2)
+
+    class Meta:
+        unique_together = ["rule", "bucket"]
+        verbose_name = "ligne d'affectation"
+        verbose_name_plural = "lignes d'affectation"
+
+    def __str__(self):
+        return f"{self.bucket} {self.percent}%"
+
+
+class Allocation(SchoolScopedModel):
+    """Écriture d'affectation append-only. Jamais modifiée, jamais supprimée."""
+
+    class Status(models.TextChoices):
+        POSTED = "POSTED", "Comptabilisée"
+        REVERSED = "REVERSED", "Extournée"
+
+    source = models.ForeignKey(
+        Transaction, on_delete=models.PROTECT, related_name="allocations"
+    )
+    rule = models.ForeignKey(
+        AllocationRule, on_delete=models.PROTECT, related_name="allocations"
+    )
+    line = models.ForeignKey(
+        AllocationRuleLine,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="allocations",
+    )
+    bucket = models.CharField(max_length=20, choices=AllocationRuleLine.Bucket.choices)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES)
+    cash_box = models.ForeignKey(
+        CashBox, on_delete=models.PROTECT, related_name="allocations"
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.POSTED)
+    is_reversal = models.BooleanField(default=False)
+    reversal_of = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="reversals"
+    )
+    reason = models.CharField(max_length=255, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "line"],
+                condition=models.Q(is_reversal=False),
+                name="unique_active_allocation_per_source_line",
+            ),
+            models.UniqueConstraint(
+                fields=["source", "line", "is_reversal"],
+                condition=models.Q(is_reversal=True),
+                name="unique_reversal_allocation_per_source_line",
+            ),
+        ]
+        indexes = [models.Index(fields=["school", "currency", "status"])]
+        verbose_name = "affectation"
+        verbose_name_plural = "affectations"
+
+    @property
+    def signed_amount(self):
+        return -self.amount if self.is_reversal else self.amount
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Les affectations sont immuables ; utilisez un extourne.")
+        if self.amount <= 0:
+            raise ValidationError("Le montant affecté doit être positif.")
+        if self.is_reversal and (not self.reversal_of or not self.reason):
+            raise ValidationError("Un extourne d'affectation exige une origine et un motif.")
+        if (
+            self.source_id
+            and self.source.school_id != self.school_id
+            or self.cash_box_id
+            and self.cash_box.school_id != self.school_id
+            or self.rule_id
+            and self.rule.school_id != self.school_id
+        ):
+            raise ValidationError("Incompatibilité d'établissement entre les écritures.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Les affectations ne peuvent pas être supprimées.")
 
 
 TRANSACTION_STATUS_CHOICES = Transaction.Status
