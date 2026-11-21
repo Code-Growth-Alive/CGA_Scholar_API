@@ -1,6 +1,11 @@
+import re
+import uuid
+
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 
 from core.models import SchoolScopedModel, TimeStampedModel
 
@@ -39,6 +44,8 @@ class Plan(models.Model):
 
 
 class User(AbstractUser):
+    email = models.EmailField("email address", max_length=254)
+
     class Role(models.TextChoices):
         PROMOTER = "promoter", "Promoteur"
         DIRECTOR = "director", "Directeur"
@@ -66,9 +73,24 @@ class User(AbstractUser):
     class Meta:
         verbose_name = "utilisateur"
         verbose_name_plural = "utilisateurs"
+        constraints = [
+            models.CheckConstraint(condition=~Q(email=""), name="user_email_not_blank"),
+            models.UniqueConstraint(Lower("email"), name="unique_user_email_ci"),
+        ]
 
     def __str__(self):
         return self.get_full_name() or self.username
+
+    def save(self, *args, **kwargs):
+        if self.email:
+            self.email = self.email.strip().lower()
+        else:
+            base = re.sub(r"[^a-zA-Z0-9._+-]+", ".", self.username or "user").strip(".")
+            self.email = f"{base or 'user'}-{uuid.uuid4().hex[:8]}@users.cgascholar.local"
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"email"}
+        super().save(*args, **kwargs)
 
     @property
     def is_locked(self):
@@ -96,12 +118,21 @@ class UserSchoolMembership(models.Model):
         "treasury.CashBox", on_delete=models.SET_NULL,
         null=True, blank=True, related_name="user_memberships",
     )
+    role = models.CharField(
+        max_length=30, choices=User.Role.choices, null=True, blank=True
+    )
     is_primary = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "school"], name="unique_user_school_membership"
+            ),
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=Q(is_primary=True, is_active=True),
+                name="one_primary_active_membership_per_user",
             ),
         ]
 
