@@ -1,10 +1,9 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from core.views import CreatedByMixin, RolePermission, SchoolScopedViewSetMixin
-from core.pdf import html_table, render_pdf, request_school
-from saas.models import SchoolSettings
 
 from .models import (
     AttendanceCorrection,
@@ -112,15 +111,17 @@ class AttendanceReportView(APIView):
         user = request.user
         if user.is_superuser or getattr(user, "role", None) == "cga_admin":
             return lines
-        school_ids = set(
-            user.school_memberships.values_list("school_id", flat=True)
-        ) if hasattr(user, "school_memberships") else set()
-        for relation in ("staff", "student"):
-            related = getattr(user, relation, None)
-            if related is not None and related.school_id:
-                school_ids.add(related.school_id)
-        return lines.filter(session__school_id__in=school_ids) if school_ids else lines
+        from core.views import accessible_school_ids
 
+        school_ids = accessible_school_ids(user)
+        if school_ids is None:
+            return lines
+        return lines.filter(session__school_id__in=school_ids)
+
+    @extend_schema(
+        operation_id="attendance_report",
+        responses=AttendancePeriodSheetSerializer(many=True),
+    )
     def get(self, request):
         group_by = request.query_params.get("group_by", AttendancePeriod.DAY)
         if group_by not in AttendancePeriod.values:
@@ -144,49 +145,3 @@ class AttendanceReportView(APIView):
         report = build_attendance_report(lines, **kwargs)
         serializer = AttendancePeriodSheetSerializer(report, many=True)
         return Response(serializer.data)
-
-
-class AttendanceReportPdfView(AttendanceReportView):
-    """GET /attendance/reports.pdf/ — feuille de présence PDF."""
-
-    def get(self, request):
-        response = super().get(request)
-        if response.status_code != 200:
-            return response
-        school = request_school(request)
-        if school is None:
-            return Response(
-                {"detail": "Aucun établissement associé à ce compte."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        rows = []
-        for period in response.data:
-            for entry in period["staff"]:
-                rows.append(
-                    (
-                        period["period"],
-                        entry["staff_name"],
-                        entry["present"],
-                        entry["late"],
-                        entry["absent"],
-                        entry["total"],
-                        f'{entry["rate"]:.0%}',
-                    )
-                )
-        body = (
-            "<h1>Rapport de présence</h1>"
-            + html_table(
-                ["Période", "Enseignant", "Présent", "Retard", "Absent", "Total", "Taux"],
-                rows,
-            )
-        )
-        school_settings, _ = SchoolSettings.objects.get_or_create(school=school)
-        from treasury.views import _pdf_response
-
-        pdf = render_pdf(
-            title="Rapport de présence",
-            body_html=body,
-            school=school,
-            school_settings=school_settings,
-        )
-        return _pdf_response(pdf, "rapport-presence.pdf")
