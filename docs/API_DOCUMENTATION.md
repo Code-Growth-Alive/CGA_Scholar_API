@@ -1,144 +1,313 @@
-# Documentation API
+# Documentation de l'API
 
-## Bases
-- Préfixe : `/api/` (les anciens liens `/api/v1/...` redirigent).
-- Schéma : `/api/schema/`, Swagger `/api/docs/`, ReDoc `/api/redoc/`.
-- Authentification : `Authorization: Bearer <access>` ou session. Login `/api/auth/login/`, refresh `/api/auth/refresh/`.
-- Erreurs : `{ "detail": "..." }` ou `{ "champ": ["message"] }` ; `403` pour un refus métier/rôle, `404` pour un objet hors périmètre.
-- Filtres : `django-filter` (`?school=`, `?status=`, ...) et `search_fields` (`?search=`).
-- École active : en-tête `X-School-ID` ou `?active_school=` > session `cga_active_school_id` > membership principal > unique école accessible. `?school=` reste un filtre de liste ; un choix explicite illustre ou non autorisé renvoie `403`.
+Ce guide décrit les contrats réellement exposés par le backend. Pour les champs,
+types, paramètres et réponses détaillés de chaque opération, consulter le schéma
+OpenAPI et Swagger UI. Les clés JSON et les chemins restent en anglais afin de
+préserver la compatibilité des clients ; les résumés et descriptions Swagger
+sont en français.
 
-## Données de simulation
-- Jeu complet : `python3 manage.py seed_demo --reset` (idempotent ; mot de passe commun `password@2026`). Détails dans `docs/DEMO_DATA.md`.
-- Comptes utiles : `directeur@cgascholar.local` (imports, finances, paie), `caissier@cgascholar.local` (paiements), `comptable@cgascholar.local` (approbations), `admin@cgascholar.local` (plateforme, `?school=1`).
-- Exemples de fichiers prêts à importer : `docs/examples/csv/students.csv`, `docs/examples/csv/staff.csv`, `docs/examples/csv/debts.csv`.
-- Les exemples `students.csv` et `staff.csv` utilisent des identifiants `sim_*` et des e-mails `@example.test` pour ne pas entrer en conflit avec le seed.
-- `debts.csv` référence les matricules du seed (`ELV-2026-00001` …) et l'année `2027-2028`. Créez cette année avant l'import, ou remplacez-la par une année ouverte existante.
+## Accès à la documentation et environnements
+
+L'API déployée est hébergée sur `api.codegrowthalive.com`. Son préfixe est
+`/api` ; utiliser HTTPS pour toutes les requêtes.
+
+| Ressource | Production | Développement local |
+|---|---|---|
+| Racine du serveur | `https://api.codegrowthalive.com/` (redirige vers Swagger UI) | `http://localhost:8000/` |
+| API | `https://api.codegrowthalive.com/api/` | `http://localhost:8000/api/` |
+| Schéma OpenAPI JSON | `https://api.codegrowthalive.com/api/schema/` | `http://localhost:8000/api/schema/` |
+| Swagger UI | `https://api.codegrowthalive.com/api/docs/` | `http://localhost:8000/api/docs/` |
+| ReDoc | `https://api.codegrowthalive.com/api/redoc/` | `http://localhost:8000/api/redoc/` |
+| Administration Django | `https://api.codegrowthalive.com/admin/` (accès staff) | `http://localhost:8000/admin/` |
+
+Définir l'origine API dans le client plutôt que de concaténer manuellement
+l'hôte à chaque route :
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8000/api/auth/login/ \
-  -H "Content-Type: application/json" \
-  -d '{"email": "directeur@cgascholar.local", "password": "password@2026"}' | jq -r .access)
+# Production
+export API_BASE_URL="https://api.codegrowthalive.com/api"
 
-curl http://localhost:8000/api/me/ -H "Authorization: Bearer $TOKEN"
+# Développement local : remplacer la valeur précédente
+# export API_BASE_URL="http://localhost:8000/api"
 ```
 
-## Domaines
-| Domaine | Routes principales |
-|---|---|
-| Auth / compte | `auth/*`, `me/`, `me/active-school/`, `users/`, `platform/users/` |
-| Établissements | `schools/`, `schools/{id}/memberships/`, `school-years/`, `settings/`, `subscriptions/`, `plans/`, `features/`, `public/schools/`, `public/plans/` |
-| Scolaire | `directions/`, `classes/`, `staff/`, `students/`, `cashier/students/`, `cashier/classes/`, `assignments/` |
-| Pointage | `attendance-sessions/`, `attendance-lines/`, `attendance/reports/` |
-| Frais | `fee-items/`, `fee-scales/`, `installments/`, `debts/` |
-| Finance | `cash-boxes/`, `transactions/`, `allocation-rules/`, `allocations/`, `finance/revenue-allocation/` |
-| Paie | `payslips/` |
-| Sync | `sync/devices/`, `sync/changes/`, `sync/upload/`, `sync/status/`, `sync/batches/` |
-| Import | `bulk/imports/`, `bulk/imports/{id}/`, `bulk/imports/{id}/commit/`, `bulk/imports/{id}/rows/{row}/` |
-| Plateforme | `platform/overview/`, `platform/owners/`, `platform/schools/{id}/activate|deactivate|owner|promoter/`, `platform/plans/` |
+Le catalogue des méthodes, paramètres, corps et réponses de chaque opération
+est dans [`API_ENDPOINTS.md`](API_ENDPOINTS.md). Le schéma dynamique fait foi
+si le catalogue statique et l'API déployée divergent.
 
-## Documents
-- Le backend n'expose plus de rendu PDF. Le frontend prépare les documents à partir des données JSON et de la configuration `SchoolSettings` (`paper_size`, logo, en-tête, pied de page) fournie par l'API.
+Les anciennes URL `/api/v1/...` sont redirigées vers `/api/...`. Le backend ne
+fournit pas de frontend ni de rendu PDF ; l'application cliente assemble les
+documents à partir des réponses JSON et de `SchoolSettings`.
 
-## E-mail et notifications
-- `User.email` est obligatoire, normalisé en minuscules et unique sans tenir compte de la casse (`unique_user_email_ci`). Les imports sans e-mail reçoivent une adresse placeholder `@users.cgascholar.local`.
-- `/api/auth/login/` accepte `email` ou `username` ; `email` est prioritaire et la casse est ignorée.
-- `/api/auth/register/` exige un e-mail valide et unique. `/api/auth/forgot-password/` accepte l'e-mail ou le nom d'utilisateur ; le lien de réinitialisation n'est envoyé qu'au compte concerné.
-- Notifications e-mail : inscription, verrouillage, changement/réinitialisation de mot de passe, accès et propriétaires, transactions approuvées/rejetées/extournées, fiches de paie approuvées/payées. Destinataires : utilisateur concerné, propriétaire/directeurs de l'école, administrateurs plateforme (sauf lien de réinitialisation).
-- En production, configurer `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` et `FRONTEND_URL`.
+## Authentification
 
-## Multi-établissements et propriétaires
-- `GET /api/me/` renvoie `active_school`, `is_platform_admin`, `effective_role` et la liste `schools` (rôle effectif, `is_owner`, périmètre).
-- `POST /api/me/active-school/ { "school": <id> }` mémorise l'école courante dans la session ; `DELETE /api/me/active-school/` réinitialise au membership principal.
-- Le proviseur (`School.owner`, rôle `director`) gère `GET|POST /api/schools/{id}/memberships/` et `GET|PATCH|DELETE /api/schools/{id}/memberships/{member_id}/`. Il ne peut ni attribuer `cga_admin`, ni modifier un compte administrateur plateforme, ni révoquer son propre accès.
-- `GET /api/platform/owners/` liste les écoles affiliées et leur proviseur (`?school=`, `?owner=`, `?is_active=`, `?search=`). `PATCH /api/platform/schools/{id}/owner/ { "owner": <id>|null }` nomme ou délie un proviseur ; `DELETE` équivaut à `null`.
-- Le rôle d'une école est porté par `UserSchoolMembership.role` et s'applique dans l'école active ; le rôle global `User.role` reste réservé à la plateforme.
+La plupart des routes exigent un jeton d'accès JWT. Le jeton est renvoyé par
+`POST /api/auth/login/` et doit être envoyé dans l'en-tête HTTP :
 
-## Idempotence des transactions
-`POST /api/transactions/` accepte soit `idempotency_key` dans le corps, soit l'en-tête `Idempotency-Key`. Un retry avec la même clé et la même école renvoie la transaction originale avec `201` au lieu d'en créer une seconde. Contrainte DB : `unique_school_transaction_idempotency`.
-
-## Affectation des recettes
-- `GET /api/allocation-rules/` : règles par école ; 60 % `PERSONNEL`, 40 % `OPERATIONS` par défaut.
-- `GET /api/allocations/` : ledger en lecture seule, y compris extournes.
-- `GET /api/finance/revenue-allocation/?currency=USD` : montants collectés, affectés, dépensés, restants, non affectés et contrôle de rapprochement.
-
-## Protocole de synchronisation
 ```http
-GET /api/sync/changes/?since=0&limit=200&entity=student
-→ { "changes": [...], "next_cursor": 123, "has_more": true }
+Authorization: Bearer <access>
+```
 
-POST /api/sync/upload/
+Le corps de connexion accepte `email` ou `username` avec `password`. Si les deux
+identifiants sont fournis, `email` est prioritaire. La réponse contient
+`access`, `refresh` et `user`.
+
+```bash
+curl -X POST "$API_BASE_URL/auth/login/" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"<adresse-e-mail>","password":"<mot-de-passe>"}'
+```
+
+| Opération | Méthode et route | URL de production | Accès |
+|---|---|---|---|
+| Inscription | `POST /api/auth/register/` | `https://api.codegrowthalive.com/api/auth/register/` | Public, limité en débit |
+| Alias d'inscription | `POST /api/auth/signup/` | `https://api.codegrowthalive.com/api/auth/signup/` | Public |
+| Connexion | `POST /api/auth/login/` | `https://api.codegrowthalive.com/api/auth/login/` | Public, limité en débit |
+| Renouvellement | `POST /api/auth/refresh/` | `https://api.codegrowthalive.com/api/auth/refresh/` | Avec un jeton `refresh` |
+| Vérification | `POST /api/auth/verify/` | `https://api.codegrowthalive.com/api/auth/verify/` | Jeton fourni dans le corps |
+| Déconnexion | `POST /api/auth/logout/` | `https://api.codegrowthalive.com/api/auth/logout/` | Authentifié ; révoque le jeton `refresh` fourni |
+| Changement de mot de passe | `POST /api/auth/change-password/` | `https://api.codegrowthalive.com/api/auth/change-password/` | Authentifié |
+| Demande de réinitialisation | `POST /api/auth/forgot-password/` | `https://api.codegrowthalive.com/api/auth/forgot-password/` | Public, réponse non révélatrice |
+| Confirmation de réinitialisation | `POST /api/auth/reset-password/` | `https://api.codegrowthalive.com/api/auth/reset-password/` | Public, avec `uid` et `token` |
+
+En développement, une réponse de réinitialisation peut inclure le jeton si
+`DEBUG=True`. Ne pas exposer cette configuration en production.
+
+## Sélection de l'établissement
+
+Un utilisateur peut être membre de plusieurs établissements. Pour les routes
+qui utilisent l'établissement actif, la sélection suit cet ordre :
+
+1. En-tête `X-School-ID`.
+2. Paramètre `active_school`.
+3. Établissement conservé dans la session.
+4. Membership actif principal.
+5. Seul établissement accessible, si le compte n'en a qu'un.
+
+`GET /api/me/` expose le profil, le rôle effectif, l'établissement actif et les
+établissements accessibles. `POST /api/me/active-school/` sélectionne un
+établissement ; `DELETE` efface ce choix de session. Une école inactive ou hors
+périmètre est refusée.
+
+Le filtre `?school=<id>` sur une liste n'est pas un sélecteur d'établissement :
+il filtre les résultats à l'intérieur du périmètre autorisé. Il ne permet pas
+d'accéder à une autre école. Les administrateurs de plateforme doivent fournir
+un établissement lorsqu'une opération l'exige.
+
+## Conventions de requête et de réponse
+
+- Les routes CRUD utilisent le JSON, sauf les imports qui acceptent un fichier
+  `multipart/form-data`.
+- Les listes paginées ont la forme `{ "count", "next", "previous", "results" }`.
+  Les paramètres sont `page` et `page_size` ; la taille maximale est 100.
+- Les filtres disponibles sont propres à chaque ressource et sont indiqués dans
+  Swagger. Les paramètres `search` et `ordering` ne sont proposés que par les
+  vues qui les configurent.
+- Les erreurs de validation sont généralement structurées par champ ; les
+  refus métier utilisent souvent `detail`. Les clients doivent accepter les
+  deux formes et ne pas dépendre d'un texte d'erreur particulier.
+
+| Code | Signification habituelle |
+|---|---|
+| `400` | Paramètres, format ou données invalides |
+| `401` | Authentification absente, invalide ou expirée |
+| `403` | Rôle ou établissement non autorisé |
+| `404` | Ressource inexistante ou hors périmètre |
+| `409` | Conflit d'état ou opération métier impossible |
+| `429` | Limite de requêtes dépassée |
+
+## Routes par domaine
+
+Les opérations standards de liste, détail, création, modification et
+suppression sont disponibles uniquement lorsque la vue le permet. Les actions
+spécifiques sont listées ici ; Swagger constitue l'inventaire exact des
+méthodes permises.
+
+| Domaine | Préfixes et routes principales |
+|---|---|
+| Profil et authentification | `/auth/*`, `/me/`, `/me/active-school/` |
+| Établissements et SaaS | `/schools/`, `/schools/{id}/memberships/`, `/school-years/`, `/settings/`, `/subscriptions/`, `/plans/`, `/features/` |
+| Données publiques | `/public/plans/`, `/public/schools/` |
+| Administration plateforme | `/platform/overview/`, `/platform/owners/`, `/platform/users/`, `/platform/plans/`, `/platform/schools/{id}/activate/`, `deactivate/`, `owner/`, `promoter/` |
+| Scolaire | `/directions/`, `/classes/`, `/students/`, `/staff/`, `/student-class-histories/`, `/assignments/` |
+| Recherche caissier | `/cashier/students/`, `/cashier/classes/` |
+| Présence | `/attendance/sessions/`, `/attendance/lines/`, `/attendance/corrections/`, `/attendance/reports/` |
+| Frais | `/fee-items/`, `/fee-scales/`, `/installments/`, `/debts/` |
+| Trésorerie | `/cash-boxes/`, `/expense-categories/`, `/exchange-rates/`, `/transactions/`, `/attachments/`, `/cash-closures/` |
+| Affectations et rapports financiers | `/allocation-rules/`, `/allocations/`, `/finance/revenue-allocation/` |
+| Paie | `/salary-contracts/`, `/salary-advances/`, `/payslips/`, `/payslip-lines/` |
+| Audit | `/audit/` (lecture seule) |
+| Synchronisation | `/sync/devices/`, `/sync/changes/`, `/sync/upload/`, `/sync/status/`, `/sync/batches/` |
+| Imports CSV | `/bulk/imports/`, `/bulk/imports/{id}/`, `/bulk/imports/{id}/commit/`, `/bulk/imports/{id}/rows/{row_number}/` |
+
+Actions notables :
+
+- Présences : `POST /attendance/sessions/{id}/mark-all-present/`,
+  `/validate/` et `/unlock/`.
+- Années scolaires : `POST /school-years/{id}/activate/`,
+  `/copy-fee-scales/` et `/generate-debts/`.
+- Dettes : `POST /debts/{id}/discount/`.
+- Transactions : `POST /transactions/{id}/approve/`, `/reject/` et `/reverse/`.
+- Paie : `POST /payslips/{id}/approve/` et `/pay/`.
+- Caisses : `GET /cash-boxes/{id}/journal/`.
+
+## Permissions et périmètre
+
+Toutes les autorisations sont vérifiées côté serveur ; masquer un bouton dans
+le client ne remplace jamais ces contrôles.
+
+| Opération | Rôles principaux autorisés |
+|---|---|
+| Consultation et gestion des élèves, classes, personnel et présences | `promoter`, `director`, `supervisor` |
+| Recherche limitée d'élèves et classes par le caissier | `cashier`, lecture seule |
+| Configuration des frais et gestion des dettes | `promoter`, `director`, `accountant` ; le caissier est autorisé sur certaines opérations de dette |
+| Paiement scolaire via caisse | `cashier`, `accountant`, `director`, `promoter` |
+| Gestion comptable et rapports financiers | `accountant`, `director`, `promoter` |
+| Paie | `accountant`, `director`, `promoter` |
+| Synchronisation | `cashier`, `accountant`, `director`, `supervisor`, `promoter`, `cga_admin` |
+| Import CSV | `accountant`, `director`, `promoter`, `cga_admin` |
+| Administration de plateforme | Administrateur de plateforme (`cga_admin` ou superutilisateur) |
+
+Le rôle effectif est évalué dans le contexte de l'établissement actif. Les
+droits précis peuvent varier selon la méthode HTTP et l'action ; vérifier
+Swagger et le comportement de la route avant d'afficher une commande.
+
+## Paiements et intégrité financière
+
+### Paiement en ligne
+
+`POST /api/transactions/` crée une transaction comptabilisée. Pour un paiement
+de frais, le serveur attribue le numéro et l'affectation de recette selon la
+règle active. Le caissier ne peut créer que des paiements de type
+`STUDENT_PAYMENT`.
+
+Les identifiants ci-dessous sont illustratifs : utilisez ceux renvoyés par les
+routes de l'établissement auquel le compte connecté a accès.
+
+```bash
+curl -X POST "$API_BASE_URL/transactions/" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 8bb6f4bd-1f01-4fe2-9b2b-6e9a80bce2ef" \
+  -d '{
+    "school": 1,
+    "cash_box": 1,
+    "type": "STUDENT_PAYMENT",
+    "student": 12,
+    "fee_item": 3,
+    "amount": "125.00",
+    "currency": "USD",
+    "method": "CASH"
+  }'
+```
+
+La clé d'idempotence peut aussi être envoyée comme `idempotency_key` dans le
+corps. Elle est unique par établissement lorsqu'elle est non nulle. Un retry
+renvoie la transaction déjà créée avec le statut HTTP `201`; il ne crée pas une
+seconde écriture. Les extournes exigent un motif et créent une écriture liée à
+l'originale ; elles ne suppriment pas l'historique.
+
+## Synchronisation hors ligne
+
+Le serveur offre un protocole de synchronisation, mais le dépôt ne contient pas
+de client offline-first, de PWA ou de service worker.
+
+### Télécharger les changements
+
+```http
+GET /api/sync/changes/?since=0&limit=200
+Authorization: Bearer <access>
+X-School-ID: 1
+```
+
+La réponse contient `changes`, `next_cursor` et `has_more`. Le curseur est
+l'identifiant global des changements de l'établissement. `limit` vaut 200 par
+défaut et est plafonné à 500. Un client doit persister le curseur par
+établissement et avancer après avoir appliqué les changements reçus. Si le
+filtre `entity` est utilisé, ne pas réutiliser le curseur filtré pour une
+lecture globale : des changements d'autres entités pourraient être ignorés.
+
+### Envoyer un lot
+
+```json
 {
-  "batch_id": "uuid-du-lot",
+  "batch_id": "uuid-stable-du-lot",
   "device_id": "uuid-de-l-appareil",
   "changes": [
     {
-      "client_uuid": "uuid-de-la-modification",
-      "entity": "student|attendance.line|transaction",
-      "operation": "create|update",
-      "server_id": 12,
-      "base_revision": 3,
-      "payload": { "...": "..." }
+      "client_uuid": "uuid-stable-de-la-modification",
+      "entity": "student",
+      "operation": "create",
+      "payload": {
+        "username": "eleve-hors-ligne",
+        "first_name": "Aline",
+        "last_name": "Test"
+      }
     }
   ]
 }
 ```
-- Entités immuables : `transaction`, `allocation`, `payslip` (aucune `update` acceptée).
-- `server_id` + `base_revision` requis pour une modification ; si la révision serveur est supérieure, la ligne est `CONFLICT`.
-- Un `batch_id` déjà reçu renvoie son résultat initial avec `200`.
-- Les transactions hors-ligne sont forcées en `STUDENT_PAYMENT` et affectées automatiquement.
 
-## Import CSV
+Entités entrantes acceptées : `student`, `attendance.line` et `transaction`.
+Les opérations entrantes sont `create` et `update` ; la suppression hors ligne
+n'est pas acceptée. Une modification doit fournir `server_id` et
+`base_revision`. Si la révision serveur est plus récente que la base locale, la
+ligne est retournée en `CONFLICT`.
 
-### Règles générales
-- `POST /api/bulk/imports/` : `multipart/form-data` avec `kind=students|staff|debts` et `file=@rows.csv`.
-- Rôles autorisés : `cga_admin`, `promoter`, `director`, `accountant`.
-- L'établissement est forcé depuis l'école courante. Un compte multi-écoles ou `cga_admin` doit préciser `school=<id>` dans le corps ou la query string.
-- Fichier UTF-8 (BOM accepté), avec ligne d'en-tête obligatoire. Les colonnes inconnues sont conservées dans `raw` mais ignorées. Les numéros de ligne commencent à `2` (l'en-tête est la ligne `1`).
-- Réponse : `{ "id", "kind", "filename", "status", "summary": {"VALID", "ERROR", "IMPORTED"}, "rows": [{ "row_number", "raw", "normalized", "errors", "status", "entity_id" }] }`.
-- Statuts : `VALIDATED` (aperçu), `COMPLETED` (tout importé), `PARTIAL` (au moins une erreur).
-- `GET /api/bulk/imports/` liste les 50 derniers jobs ; `GET /api/bulk/imports/{id}/` renvoie le détail, erreurs ligne par ligne comprises.
-- Le commit est partiel : chaque ligne valide est importée dans sa propre transaction ; chaque ligne en erreur conserve son motif. Les lignes déjà `IMPORTED` ne peuvent plus être corrigées.
+Chaque réponse de lot contient un résumé et un résultat par ligne :
+`APPLIED`, `CONFLICT` ou `REJECTED`. Le premier envoi réussi renvoie `201`.
+Un nouvel envoi du même `(school, batch_id)` renvoie le résultat initial avec
+`200`. Un `client_uuid` déjà appliqué dans la même école est dédupliqué même
+s'il réapparaît dans un autre lot.
 
-### Colonnes acceptées
+Pour une transaction hors ligne, le serveur impose le type
+`STUDENT_PAYMENT`, attribue un numéro et crée la transaction en attente
+d'approbation (`PENDING_APPROVAL`). Aucune affectation comptable n'est créée
+avant son approbation par une route autorisée. Le client ne doit donc ni
+calculer les numéros ni considérer un paiement en attente comme comptabilisé.
 
-| `kind` | Colonnes obligatoires | Colonnes facultatives | Contraintes |
-|---|---|---|---|
-| `students` | `username`, `first_name`, `last_name` | `email`, `phone`, `address`, `guardian_name`, `guardian_phone`, `matricule`, `password` | `username` unique globalement ; `matricule` sert au contrôle doublon pendant l'aperçu mais reste généré automatiquement à l'import ; `email` unique insensible à la casse, placeholder `@users.cgascholar.local` si absent ; `password` ≥ 8 caractères. |
-| `staff` | `username`, `first_name`, `last_name`, `employee_number` | `email`, `phone`, `address`, `staff_type`, `direction`, `hire_date`, `password`, `role` | `username` et `employee_number` uniques ; `staff_type` = `teacher`, `admin` ou `support` ; `direction` doit être un ID numérique (vide = toutes directions) ; `hire_date` au format `YYYY-MM-DD` ; `role` réservé à `cga_admin`, sinon `teacher` par défaut. |
-| `debts` | `student`, `fee_item`, `school_year`, `amount_due` | `currency` (défaut `USD`) | `student` = matricule ou ID ; `fee_item` = libellé insensible à la casse ou ID ; `school_year` = nom insensible à la casse ou ID ; `amount_due` décimal ; doublon `(student, fee_item, school_year)` refusé ; l'année doit être ouverte. |
+`SyncInboundRecord` conserve le statut et les détails de traitement, pas le
+payload complet. Le client doit garder sa propre outbox jusqu'à confirmation
+et traiter explicitement les conflits et rejets.
 
-### Fichiers d'exemple
+## Imports CSV
 
-| Fichier | `kind` | Usage |
+Le service accepte des fichiers CSV UTF-8 (avec ou sans BOM), pas des fichiers
+Excel. Le point d'entrée est `POST /api/bulk/imports/` en
+`multipart/form-data` avec `kind` et `file`. Il renvoie un aperçu sans créer
+immédiatement les entités ; les lignes valides sont importées ensuite par
+`POST /api/bulk/imports/{id}/commit/`.
+
+| `kind` | Champs requis | Champs optionnels |
 |---|---|---|
-| `docs/examples/csv/students.csv` | `students` | 3 élèves `sim_student_*` avec e-mail, téléphone, tuteur et mot de passe. |
-| `docs/examples/csv/staff.csv` | `staff` | 1 enseignant, 1 administratif, 1 membre de soutien `sim_*`. |
-| `docs/examples/csv/debts.csv` | `debts` | 3 dettes sur les élèves du seed, rubriques du seed et année `2027-2028`. |
+| `students` | `username`, `first_name`, `last_name` | `email`, `phone`, `address`, `guardian_name`, `guardian_phone`, `matricule`, `password` |
+| `staff` | `username`, `first_name`, `last_name`, `employee_number` | `email`, `phone`, `address`, `staff_type`, `direction`, `hire_date`, `password`, `role` |
+| `debts` | `student`, `fee_item`, `school_year`, `amount_due` | `currency` (défaut `USD`) |
 
-```bash
-BASE=http://localhost:8000/api
+Les colonnes inconnues sont conservées dans `raw`, mais ne participent pas à la
+validation. Les numéros de ligne commencent à 2, l'en-tête étant la ligne 1.
+Les lignes en erreur peuvent être corrigées avec
+`PATCH /api/bulk/imports/{id}/rows/{row_number}/`, puis revalidées. Une ligne
+déjà importée ne peut plus être corrigée.
 
-# Année cible de debts.csv (à créer une seule fois)
-curl -X POST "$BASE/school-years/" \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"name":"2027-2028","start_date":"2027-09-01","end_date":"2028-06-30","is_active":false}'
+Le commit est partiel : chaque ligne est traitée dans sa propre transaction.
+Une ligne invalide n'est pas créée et son erreur est conservée ; les autres
+lignes valides peuvent être importées. Les années scolaires fermées sont
+refusées pour les dettes et les barèmes.
 
-# Aperçus
-curl -F kind=students -F file=@docs/examples/csv/students.csv \
-  "$BASE/bulk/imports/" -H "Authorization: Bearer $TOKEN"
-curl -F kind=staff -F file=@docs/examples/csv/staff.csv \
-  "$BASE/bulk/imports/" -H "Authorization: Bearer $TOKEN"
-curl -F kind=debts -F file=@docs/examples/csv/debts.csv \
-  "$BASE/bulk/imports/" -H "Authorization: Bearer $TOKEN"
+Exemples CSV :
 
-# Correction d'une ligne en erreur (row_number = ligne CSV, 2 = 1re donnée)
-curl -X PATCH "$BASE/bulk/imports/1/rows/3/" \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"phone":"+243810000999"}'
+- [`students.csv`](examples/csv/students.csv)
+- [`staff.csv`](examples/csv/staff.csv)
+- [`debts.csv`](examples/csv/debts.csv)
 
-# Commit après lecture des erreurs
-curl -X POST "$BASE/bulk/imports/1/commit/" -H "Authorization: Bearer $TOKEN"
-```
+Le jeu de données de démonstration et ses comptes sont décrits dans
+[`DEMO_DATA.md`](DEMO_DATA.md). Les mots de passe de démonstration ne doivent
+jamais être utilisés en production.
 
-Pour un compte `cga_admin`, ajouter `-F school=1` aux aperçus ou `?school=1` à l'URL. Le correctif `PATCH` fusionne les champs fournis avec la ligne brute puis relance la validation.
+## Données de documents imprimés
+
+`GET /api/settings/` expose notamment `paper_size`, les dimensions papier,
+`show_logo_on_documents`, `document_header` et `document_footer`. Le frontend
+est responsable du rendu et de l'export PDF. Les réglages de l'établissement
+doivent être utilisés plutôt que des en-têtes ou logos codés en dur.

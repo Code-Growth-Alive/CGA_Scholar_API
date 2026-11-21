@@ -1,21 +1,41 @@
 # Données de démonstration — CGA Scholar
 
-Jeu de données de test couvrant les modules SaaS, académique, présence,
-frais, trésorerie et paie.
+Jeu de données local couvrant les modules SaaS, académique, présence, frais,
+trésorerie et paie.
 
-> **Mot de passe commun à tous les comptes : `password@2026`**
+> **Sécurité :** le mot de passe commun `password@2026` est public et réservé
+> aux environnements de développement ou de test isolés. Ne déployez jamais
+> ces comptes sur un serveur accessible, ne réutilisez pas ce mot de passe et
+> ne lancez pas `seed_demo` sur l'API de production.
+
+L'API de production est `https://api.codegrowthalive.com/api`. Swagger, le
+schéma et ReDoc sont disponibles sur
+[`/api/docs/`](https://api.codegrowthalive.com/api/docs/),
+[`/api/schema/`](https://api.codegrowthalive.com/api/schema/) et
+[`/api/redoc/`](https://api.codegrowthalive.com/api/redoc/). Ces URLs servent
+aux intégrations avec de vrais comptes autorisés ; les utilisateurs et données
+ci-dessous existent uniquement dans la base locale ou la base de test. Le
+[catalogue complet des opérations](API_ENDPOINTS.md) détaille les 255 méthodes
+et chemins exposés par le schéma.
 
 ## 1. Création / réinitialisation
 
 ```bash
-# Crée (ou complète) le jeu de données — idempotent
+# À exécuter contre une base locale de développement ou une base de test
+# isolée. Ne jamais viser api.codegrowthalive.com.
 python manage.py seed_demo
 
-# Supprime les données de démonstration puis les recrée
+# Réinitialise l'école de démonstration, puis la recrée
 python manage.py seed_demo --reset
 ```
 
+Le seed est idempotent. `--reset` ne supprime pas un compte homonyme qui
+appartient à un autre établissement ; si un nom réservé est déjà utilisé hors
+du périmètre de démonstration, la commande s'arrête sans modifier ce compte.
+Le compte `admin` de démonstration est conservé pendant la réinitialisation.
+
 L'école de démonstration s'appelle **École Démo CGA** (année **2026-2027**).
+Les e-mails `@cgascholar.local` sont fictifs et ne reçoivent pas de courriels.
 
 ## 2. Comptes
 
@@ -48,6 +68,7 @@ Les e-mails suivent le modèle `<utilisateur>@cgascholar.local` (sauf `admin@cga
 | Directions | 2 | Primaire, Secondaire |
 | Classes | 3 | 1re Primaire, 6e Secondaire, 3e Commerciale |
 | Personnel | 9 | 6 administratifs + 3 enseignants |
+| Memberships | 9 | Un par membre du personnel ; les caissiers sont liés à leur caisse et direction |
 | Élèves | 5 | Répartis dans les 3 classes |
 | Affectations | 5 | Enseignants ↔ classes/matières |
 | Rubriques de frais | 3 | Scolarité, inscription, fonctionnement |
@@ -56,6 +77,9 @@ Les e-mails suivent le modèle `<utilisateur>@cgascholar.local` (sauf `admin@cga
 | Dettes élèves | 15 | Générées depuis les barèmes |
 | Caisses | 2 | Primaire (`P`), Secondaire (`S`) |
 | Transactions | 4 | 2 paiements élèves, 1 recette, 1 dépense |
+| Règles d'affectation | 1 | Frais scolaires : 60 % personnel, 40 % fonctionnement |
+| Lignes d'affectation | 2 | Une par catégorie comptable |
+| Allocations | 4 | Deux par paiement élève ; pas d'affectation automatique des autres recettes |
 | Taux de change | 1 | USD → CDF = 2800 |
 | Clôtures de caisse | 2 | Une par caisse |
 | Contrats de salaire | 3 | 400 / 450 USD |
@@ -65,10 +89,22 @@ Les e-mails suivent le modèle `<utilisateur>@cgascholar.local` (sauf `admin@cga
 
 ## 4. Exemples d'API
 
+Ces requêtes utilisent exclusivement le serveur local qui contient les données
+seedées. Définir la base URL après le lancement de Django :
+
+```bash
+export API_BASE_URL="http://localhost:8000/api"
+```
+
+Ne remplacez pas cette valeur par l'hôte de production pour employer les
+comptes de démonstration. Sur `https://api.codegrowthalive.com/api`, utilisez
+uniquement des identifiants réels autorisés et des identifiants de ressources
+renvoyés par cet environnement.
+
 ### Connexion
 
 ```bash
-curl -X POST http://localhost:8000/api/auth/login/ \
+curl -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{"username": "directeur", "password": "password@2026"}'
 ```
@@ -76,7 +112,7 @@ curl -X POST http://localhost:8000/api/auth/login/ \
 La connexion accepte aussi l'e-mail :
 
 ```bash
-curl -X POST http://localhost:8000/api/auth/login/ \
+curl -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{"email": "directeur@cgascholar.local", "password": "password@2026"}'
 ```
@@ -84,7 +120,7 @@ curl -X POST http://localhost:8000/api/auth/login/ \
 ### Inscription
 
 ```bash
-curl -X POST http://localhost:8000/api/auth/register/ \
+curl -X POST "$API_BASE_URL/auth/register/" \
   -H "Content-Type: application/json" \
   -d '{"username": "nouveau", "email": "nouveau@example.com",
        "password": "password@2026", "password_confirm": "password@2026"}'
@@ -96,10 +132,10 @@ Le compte est inactif par défaut. Pour l'activer automatiquement :
 ### Mot de passe oublié / réinitialisation
 
 ```bash
-curl -X POST http://localhost:8000/api/auth/forgot-password/ \
+curl -X POST "$API_BASE_URL/auth/forgot-password/" \
   -H "Content-Type: application/json" -d '{"email": "directeur@cgascholar.local"}'
 
-curl -X POST http://localhost:8000/api/auth/reset-password/ \
+curl -X POST "$API_BASE_URL/auth/reset-password/" \
   -H "Content-Type: application/json" \
   -d '{"uid": "<uid>", "token": "<token>",
        "new_password": "password@2026", "new_password_confirm": "password@2026"}'
@@ -113,11 +149,11 @@ En `DEBUG`, la réponse de `forgot-password` contient `uid` et `token`
 ### Présence
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8000/api/auth/login/ \
+TOKEN=$(curl -s -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{"username": "directeur", "password": "password@2026"}' | jq -r .access)
 
-curl http://localhost:8000/api/attendance/reports/?group_by=week \
+curl "$API_BASE_URL/attendance/reports/?group_by=week" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -137,14 +173,14 @@ pour la période.
 | GET | `/api/dashboard/super-admin/activity/` | Dernières entrées du journal d'audit (`?limit=` 1–200) |
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8000/api/auth/login/ \
+TOKEN=$(curl -s -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{"username": "admin", "password": "password@2026"}' | jq -r .access)
 
-curl "http://localhost:8000/api/dashboard/super-admin/" \
+curl "$API_BASE_URL/dashboard/super-admin/" \
   -H "Authorization: Bearer $TOKEN"
 
-curl "http://localhost:8000/api/dashboard/super-admin/schools/?school=1" \
+curl "$API_BASE_URL/dashboard/super-admin/schools/?school=1" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -157,17 +193,20 @@ python manage.py test saas.tests_seed
 python manage.py test
 ```
 
-Les tests vérifient l'idempotence du seed, le volume des données et que
-**tous les comptes** ont bien le mot de passe `password@2026`.
+Les six tests vérifient l'idempotence du seed, le volume des données et que
+**tous les 15 comptes** ont le mot de passe `password@2026`. Ils vérifient
+également les relations/memberships, la répartition 60/40, le login et la
+recherche caissier, le reset et la protection contre les collisions de noms.
 
 ## 6. Isolation, années scolaires et trésorerie
 
-Les ressources sont filtrées côté serveur par établissement. Le compte
-`cga_admin` est le seul rôle transversal. Les autres comptes utilisent leur
+Les ressources sont filtrées côté serveur par établissement. Les comptes
+`cga_admin` et superutilisateurs ont les privilèges de plateforme. Les autres
+comptes utilisent leur
 `UserSchoolMembership`, qui peut préciser une direction et une caisse.
 
 ```bash
-curl http://localhost:8000/api/me/ \
+curl "$API_BASE_URL/me/" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -180,17 +219,17 @@ est passée est verrouillée pour les inscriptions, présences, barèmes et dett
 
 ```bash
 # Activer une nouvelle année et désactiver l'ancienne
-curl -X POST http://localhost:8000/api/school-years/2/activate/ \
+curl -X POST "$API_BASE_URL/school-years/2/activate/" \
   -H "Authorization: Bearer $TOKEN"
 
 # Copier les barèmes avec une augmentation optionnelle
-curl -X POST http://localhost:8000/api/school-years/2/copy-fee-scales/ \
+curl -X POST "$API_BASE_URL/school-years/2/copy-fee-scales/" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"from_year": 1, "augmentation_pct": 5}'
 
 # Afficher les impayés, toutes années confondues
-curl "http://localhost:8000/api/debts/?student=1&outstanding=true" \
+curl "$API_BASE_URL/debts/?student=1&outstanding=true" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -201,7 +240,7 @@ devise, rubrique et période scolaire.
 L'administrateur CGA peut initialiser une école en une transaction :
 
 ```bash
-curl -X POST http://localhost:8000/api/schools/2/setup/ \
+curl -X POST "$API_BASE_URL/schools/2/setup/" \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"sections": [{"code": "PRIMARY", "name": "Primaire"},
@@ -217,11 +256,11 @@ toute l'initialisation.
 
 ```bash
 # Journal limité à une année scolaire
-curl "http://localhost:8000/api/cash-boxes/1/journal/?school_year=1" \
+curl "$API_BASE_URL/cash-boxes/1/journal/?school_year=1" \
   -H "Authorization: Bearer $TOKEN"
 
 # Rejeter une sortie en attente
-curl -X POST http://localhost:8000/api/transactions/12/reject/ \
+curl -X POST "$API_BASE_URL/transactions/12/reject/" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"reason": "Pièce justificative manquante"}'
@@ -242,4 +281,6 @@ Trois fichiers importables via `POST /api/bulk/imports/` sont fournis :
 | `docs/examples/csv/debts.csv` | `debts` | 3 dettes sur les matricules du seed et l'année `2027-2028`. |
 
 Le format détaillé, les colonnes acceptées et la procédure d'aperçu/correction/commit
-sont décrits dans `docs/API_DOCUMENTATION.md`, section **Import CSV**.
+sont décrits dans [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md), section
+**Import CSV**. Les contrats et parcours destinés au client sont décrits dans
+[`FRONTEND_INTEGRATION.md`](FRONTEND_INTEGRATION.md).
