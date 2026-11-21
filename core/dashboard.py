@@ -5,6 +5,8 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Sum
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -64,6 +66,7 @@ class SuperAdminDashboardView(APIView):
 
     permission_classes = [IsSuperAdmin]
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response(build_overview(request))
 
@@ -73,6 +76,7 @@ class SuperAdminSchoolsView(APIView):
 
     permission_classes = [IsSuperAdmin]
 
+    @extend_schema(operation_id="super_admin_schools", responses=OpenApiTypes.OBJECT)
     def get(self, request):
         today = timezone.localdate()
         schools = School.objects.all().order_by("name")
@@ -130,6 +134,7 @@ class SuperAdminUsersView(APIView):
 
     permission_classes = [IsSuperAdmin]
 
+    @extend_schema(operation_id="super_admin_users", responses=OpenApiTypes.OBJECT)
     def get(self, request):
         today = timezone.now()
         since = today - timedelta(days=_period_days(request))
@@ -165,6 +170,7 @@ class SuperAdminSubscriptionsView(APIView):
 
     permission_classes = [IsSuperAdmin]
 
+    @extend_schema(operation_id="super_admin_subscriptions", responses=OpenApiTypes.OBJECT)
     def get(self, request):
         today = timezone.localdate()
         subscriptions = Subscription.objects.select_related("school", "plan").order_by(
@@ -202,6 +208,7 @@ class SuperAdminActivityView(APIView):
 
     permission_classes = [IsSuperAdmin]
 
+    @extend_schema(operation_id="super_admin_activity", responses=OpenApiTypes.OBJECT)
     def get(self, request):
         try:
             limit = int(request.query_params.get("limit", 20))
