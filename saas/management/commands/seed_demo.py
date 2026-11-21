@@ -4,11 +4,12 @@ Usage :
     python manage.py seed_demo [--reset]
 
 Tous les comptes créés utilisent le mot de passe : password@2026
+Ne lancez cette commande que dans une base de développement ou de test.
 """
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -25,15 +26,18 @@ from saas.models import (
     SchoolYear,
     Subscription,
     User,
+    UserSchoolMembership,
 )
 from treasury.models import (
     Attachment,
+    Allocation,
     CashBox,
     CashClosure,
     ExchangeRate,
     ExpenseCategory,
     Transaction,
 )
+from treasury.services import allocate_transaction, default_school_fee_rule
 
 PASSWORD = "password@2026"
 DEMO_SCHOOL = "École Démo CGA"
@@ -101,6 +105,7 @@ class Command(BaseCommand):
             self.stdout.write("Données de démonstration supprimées.")
 
         school = self._school()
+        self._validate_demo_accounts(school)
         year = self._school_year(school)
         directions = self._directions(school)
         classes = self._classes(directions)
@@ -122,6 +127,7 @@ class Command(BaseCommand):
         fee_items = self._fees(school, directions, classes, year)
         generate_debts_for_year(year)
         cash_boxes = self._cash_boxes(school, directions, staff)
+        self._memberships(school, staff, cash_boxes)
         self._treasury(school, admin, cash_boxes, students, fee_items)
         self._payroll(school, admin, teachers)
         self._attendance(school, year, directions, staff, admin)
@@ -134,10 +140,15 @@ class Command(BaseCommand):
 
     def _reset(self):
         school = School.objects.filter(name=DEMO_SCHOOL).first()
-        usernames = [a[0] for a in STAFF_ACCOUNTS] + [s[0] for s in STUDENT_ACCOUNTS] + ["admin"]
         if not school:
-            User.objects.filter(username__in=usernames).delete()
             return
+
+        self._validate_demo_accounts(school)
+        demo_user_ids = list(
+            Staff.objects.filter(school=school).values_list("pk", flat=True)
+        ) + list(
+            Student.objects.filter(school=school).values_list("pk", flat=True)
+        )
 
         AttendanceCorrection.objects.filter(line__session__school=school).delete()
         AttendanceLine.objects.filter(session__school=school).delete()
@@ -149,6 +160,7 @@ class Command(BaseCommand):
         SalaryContract.objects.filter(school=school).delete()
 
         Attachment.objects.filter(transaction__school=school).delete()
+        Allocation.objects.filter(school=school).delete()
         Transaction.objects.filter(school=school).delete()
         CashClosure.objects.filter(school=school).delete()
         ExchangeRate.objects.filter(school=school).delete()
@@ -171,7 +183,45 @@ class Command(BaseCommand):
         SchoolSettings.objects.filter(school=school).delete()
         SchoolYear.objects.filter(school=school).delete()
         school.delete()
-        User.objects.filter(username__in=usernames).delete()
+        User.objects.filter(pk__in=demo_user_ids).delete()
+
+    def _validate_demo_accounts(self, school):
+        usernames = (
+            [account[0] for account in STAFF_ACCOUNTS]
+            + [account[0] for account in STUDENT_ACCOUNTS]
+            + ["admin"]
+        )
+        for username in usernames:
+            user = User.objects.filter(username=username).first()
+            if user is None:
+                continue
+            if username == "admin":
+                if (
+                    user.email != "admin@cgascholar.local"
+                    or not user.is_superuser
+                    or user.role != User.Role.CGA_ADMIN
+                ):
+                    raise CommandError(
+                        "Le compte « admin » existe déjà et n'est pas le compte "
+                        "administrateur de démonstration attendu."
+                    )
+                continue
+
+            belongs_to_demo_school = (
+                Staff.objects.filter(pk=user.pk, school=school).exists()
+                or Student.objects.filter(pk=user.pk, school=school).exists()
+            )
+            has_other_school_scope = (
+                UserSchoolMembership.objects.filter(user=user)
+                .exclude(school=school)
+                .exists()
+                or School.objects.filter(owner=user).exclude(pk=school.pk).exists()
+            )
+            if not belongs_to_demo_school or has_other_school_scope:
+                raise CommandError(
+                    f"Le compte « {username} » existe hors du périmètre sûr "
+                    "des données de démonstration. Aucun compte n'a été modifié."
+                )
 
     # ------------------------------------------------------------------
     # Constructeurs
@@ -380,6 +430,24 @@ class Command(BaseCommand):
             result[code] = box
         return result
 
+    def _memberships(self, school, staff, cash_boxes):
+        cash_boxes_by_username = {
+            "caissier": cash_boxes["P"],
+            "caissier2": cash_boxes["S"],
+        }
+        for member in staff:
+            UserSchoolMembership.objects.update_or_create(
+                user=member,
+                school=school,
+                defaults={
+                    "role": member.role,
+                    "direction": member.direction,
+                    "cash_box": cash_boxes_by_username.get(member.username),
+                    "is_primary": True,
+                    "is_active": True,
+                },
+            )
+
     def _ensure_transaction(self, key, **kwargs):
         existing = Transaction.objects.filter(
             idempotency_key=key, school=kwargs["school"]
@@ -398,6 +466,7 @@ class Command(BaseCommand):
         primary = cash_boxes["P"]
         secondary = cash_boxes["S"]
         by_username = {s.username: s for s in students}
+        default_school_fee_rule(school)
 
         rate, _ = ExchangeRate.objects.get_or_create(
             school=school,
@@ -412,7 +481,7 @@ class Command(BaseCommand):
             defaults={"direction": primary.direction},
         )
 
-        self._ensure_transaction(
+        primary_payment = self._ensure_transaction(
             "seed-pay-eleve1",
             school=school,
             cash_box=primary,
@@ -428,6 +497,7 @@ class Command(BaseCommand):
             approved_by=admin,
             created_by=admin,
         )
+        allocate_transaction(primary_payment, actor=admin)
         self._ensure_transaction(
             "seed-income-p",
             school=school,
@@ -457,7 +527,7 @@ class Command(BaseCommand):
             approved_by=admin,
             created_by=admin,
         )
-        self._ensure_transaction(
+        secondary_payment = self._ensure_transaction(
             "seed-pay-eleve3",
             school=school,
             cash_box=secondary,
@@ -474,6 +544,7 @@ class Command(BaseCommand):
             approved_by=admin,
             created_by=admin,
         )
+        allocate_transaction(secondary_payment, actor=admin)
 
         for box in (primary, secondary):
             theoretical = box.balance("USD")
@@ -568,12 +639,14 @@ class Command(BaseCommand):
             "Année": SchoolYear.objects.filter(school=school).count(),
             "Personnel": Staff.objects.filter(school=school).count(),
             "Élèves": Student.objects.filter(school=school).count(),
+            "Memberships": UserSchoolMembership.objects.filter(school=school).count(),
             "Sessions": AttendanceSession.objects.filter(school=school).count(),
             "Lignes": AttendanceLine.objects.filter(session__school=school).count(),
             "Rubriques de frais": FeeItem.objects.filter(school=school).count(),
             "Dettes": StudentDebt.objects.filter(student__school=school).count(),
             "Caisses": CashBox.objects.filter(school=school).count(),
             "Transactions": Transaction.objects.filter(school=school).count(),
+            "Affectations financières": Allocation.objects.filter(school=school).count(),
             "Fiches de paie": Payslip.objects.filter(school=school).count(),
         }
         self.stdout.write(self.style.SUCCESS("Données de démonstration prêtes."))
