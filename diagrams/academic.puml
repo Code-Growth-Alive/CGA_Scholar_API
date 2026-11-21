@@ -16,118 +16,138 @@ skinparam entity<<external>> {
   FontColor #7A7975
 }
 
+' ---------- External references ----------
+entity "user (saas)" as user <<external>>
+entity "school_year (saas)" as year <<external>> {
+  *id : bigint <<PK>>
+  --
+  school_id : bigint <<FK>>
+  name : string
+  start_date : date
+  end_date : date
+  is_active : boolean
+}
+
 ' ---------- Academic structure ----------
 package "Academic structure" #EEEDFE {
-  entity "school_year" as year {
-    *id : int <<PK>>
+  entity "direction" as direction {
+    *id : bigint <<PK>>
     --
-    label : string
-    start : date
-    end : date
-    is_active : boolean
-  }
-  entity "section" as section {
-    *id : int <<PK>>
-    --
+    school_id : bigint <<FK>>
     code : string
-    label : string
+    name : string
+    description : string
   }
-  entity "school_class" as class {
-    *id : int <<PK>>
+  entity "class" as class {
+    *id : bigint <<PK>>
     --
-    section_id : int <<FK>>
+    direction_id : bigint <<FK>>
+    name : string
     level : string
     option : string
-    label : string
   }
 }
 
 ' ---------- People ----------
 package "People" #EEEDFE {
   entity "staff" as staff {
-    *id : int <<PK>>
+    *user_ptr_id : bigint <<PK,FK>>
     --
-    last_name : string
-    first_name : string
-    sex : string
-    phone : string
-    employee_number : string
+    employee_number : string <<UNIQUE>>
     staff_type : string
-    direction_id : int <<FK>>
+    school_id : bigint <<FK>>
+    direction_id : bigint <<FK>>
     hire_date : date
     is_active : boolean
     photo : string
   }
-  entity "assignment" as assignment {
-    *id : int <<PK>>
-    --
-    staff_id : int <<FK>>
-    class_id : int <<FK>>
-    school_year_id : int <<FK>>
-    subject : string
-  }
   entity "student" as student {
-    *id : int <<PK>>
+    *user_ptr_id : bigint <<PK,FK>>
     --
-    student_number : string
-    last_name : string
-    first_name : string
-    sex : string
+    matricule : string <<UNIQUE>>
+    school_id : bigint <<FK>>
     birth_date : date
+    is_active : boolean
     guardian_name : string
     guardian_phone : string
-    is_active : boolean
+    photo : string
   }
   entity "student_class_history" as history {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    student_id : int <<FK>>
-    class_id : int <<FK>>
-    school_year_id : int <<FK>>
+    student_id : bigint <<FK>>
+    school_class_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
     start_date : date
     end_date : date
+  }
+  entity "assignment" as assignment {
+    *id : bigint <<PK>>
+    --
+    staff_id : bigint <<FK>>
+    school_class_id : bigint <<FK>>
+    school_year_id : bigint <<FK>>
+    subject : string
   }
 }
 
 ' ---------- Relationships ----------
-section ||--o{ class : contains
-section |o--o{ staff : staffs
+user ||--|| staff : "parent link"
+user ||--|| student : "parent link"
+direction ||--o{ class : contains
+direction |o--o{ staff : staffs
 staff ||--o{ assignment : teaches
 class ||--o{ assignment : receives
 year ||--o{ assignment : scopes
 
-class ||--o{ student : enrols
 student ||--o{ history : tracked
 class ||--o{ history : places
 year ||--o{ history : scopes
 
 note bottom of year
-  Only one school_year per tenant may be
-  active at a time (is_active).
+  Defined in the saas app.
+  Unique (school, name) and at most one
+  active year per school.
+end note
+
+note bottom of direction
+  Replaces the old "section" entity.
+  code: KINDERGARTEN, PRIMARY, SECONDARY.
+  Unique per school.
+end note
+
+note bottom of class
+  Unique per (direction, name).
+  Tenant scope comes from direction.
+end note
+
+note bottom of staff
+  Multi-table child of saas.user.
+  staff_type: teacher, admin, support.
+  direction_id NULL = assigned to all
+  directions; inactive staff remain in
+  history but are skipped when generating
+  attendance lines.
+end note
+
+note bottom of student
+  Multi-table child of saas.user.
+  matricule is globally unique and generated
+  as ELV-{year}-{pk:05d} when blank.
+  Never deleted once payments exist; only
+  deactivated. Current class comes from the
+  open history row (end_date IS NULL).
 end note
 
 note bottom of assignment
   Unique per (staff, class, subject, year).
-  subject is nullable (non-teaching staff).
-end note
-
-note bottom of staff
-  staff_type: TEACHER, ADMIN, SUPPORT.
-  section_id nullable = assigned to both
-  sections; inactive staff stay in history
-  but are skipped when generating sessions.
-end note
-
-note bottom of student
-  Never deleted once payments exist,
-  only deactivated (is_active = false).
+  subject is nullable for non-teaching staff.
 end note
 
 note bottom of history
-  Transfers and year-to-year tracking of a
-  student's class per school year. Only one
-  open (end_date IS NULL) enrollment is allowed
-  for a student and school year.
+  Transfers and year-to-year class tracking.
+  Only one open (end_date IS NULL) enrollment
+  is allowed per student and school year.
 end note
 
 @enduml
