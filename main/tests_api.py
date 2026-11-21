@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from academic.models import Class, Direction, Staff, Student, StudentClassHistory
 from fees.models import FeeItem, FeeScale, StudentDebt
-from saas.models import School, SchoolYear, User
+from saas.models import School, SchoolYear, User, UserSchoolMembership
 from treasury.models import CashBox, Transaction
 
 
@@ -17,6 +17,9 @@ class ApiSmokeTests(TestCase):
         self.user = User.objects.create_user("dir", password="secret123",
                                              role=User.Role.DIRECTOR)
         self.school = School.objects.create(name="L'Amitié")
+        UserSchoolMembership.objects.create(
+            user=self.user, school=self.school, is_primary=True
+        )
         self.year = SchoolYear.objects.create(
             school=self.school, name="2026-2027",
             start_date=date(2026, 9, 1), end_date=date(2027, 6, 30),
