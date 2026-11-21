@@ -19,122 +19,182 @@ skinparam entity<<external>> {
 ' ---------- SaaS and tenancy ----------
 package "SaaS and tenancy" #F1EFE8 {
   entity "school" as school {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
+    name : string
     legal_name : string
     logo : string
     address : string
     phone : string
+    website : string
     email : string
     approval_number : string
-    active_currencies : string
+    active_currencies : json
+    owner_id : bigint <<FK>>
+    is_active : boolean
   }
   entity "user" as user {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
     username : string <<UNIQUE>>
-    password_hash : string
     role : string
+    phone : string
+    sexe : string
+    address : string
     is_active : boolean
     failed_attempts : int
     locked_until : datetime
   }
   entity "user_school_membership" as membership {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    user_id : int <<FK>>
-    school_id : int <<FK>>
-    direction_id : int <<FK>>
-    cash_box_id : int <<FK>>
+    user_id : bigint <<FK>>
+    school_id : bigint <<FK>>
+    direction_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
+    role : varchar(30)
     is_primary : boolean
+    is_active : boolean
+  }
+  entity "school_year" as year {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    name : string
+    start_date : date
+    end_date : date
+    is_active : boolean
+  }
+  entity "school_settings" as settings {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    outflow_approval_threshold_usd : decimal
+    outflow_approval_threshold_cdf : decimal
+    overpayment_policy : string
+    paper_size : string
+    paper_width_mm : decimal
+    paper_height_mm : decimal
+    show_logo_on_documents : boolean
+    document_header : string
+    document_footer : string
   }
   entity "plan" as plan {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
     code : string <<UNIQUE>>
-    label : string
+    name : string
+    description : string
   }
   entity "feature" as feature {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
     code : string <<UNIQUE>>
-    label : string
+    name : string
+    description : string
   }
-  entity "school_subscription" as subscription {
-    *id : int <<PK>>
+  entity "subscription" as subscription {
+    *id : bigint <<PK>>
     --
-    school_id : int <<FK>>
-    plan_id : int <<FK>>
-    starts_on : date
-    ends_on : date
-    extra_features : string
-  }
-  entity "audit_log" as audit {
-    *id : int <<PK>>
-    --
-    user_id : int <<FK>>
-    action : string
-    entity : string
-    entity_id : int
-    before : text
-    after : text
-    ip : string
-    timestamp : datetime
-  }
-  entity "sequence_counter" as seq {
-    *id : int <<PK>>
-    --
-    cash_box_id : int <<FK>>
-    year : int
-    last_value : int
+    school_id : bigint <<FK>>
+    plan_id : bigint <<FK>>
+    start_date : date
+    end_date : date
+    extra_features : feature[] <<M2M>>
   }
 }
 
-entity "cash_box" as box <<external>>
-entity "direction" as direction <<external>>
+' ---------- Core (external to saas) ----------
+entity "audit_log (core)" as audit <<external>> {
+  *id : bigint <<PK>>
+  --
+  user_id : bigint <<FK>>
+  school_id : bigint <<FK>>
+  action : string
+  entity : string
+  entity_id : string
+  before : json
+  after : json
+  ip : string
+  timestamp : datetime
+}
+entity "sequence_counter (core)" as seq <<external>> {
+  *id : bigint <<PK>>
+  --
+  scope : string
+  year : int
+  last_value : int
+}
+
+' ---------- External references ----------
+entity "cash_box (treasury)" as box <<external>>
+entity "direction (academic)" as direction <<external>>
 
 ' ---------- Relationships ----------
+user |o--o{ school : owns
 school ||--o{ membership : scopes
 user ||--o{ membership : belongs_to
-box |o--o{ membership : limits
 direction |o--o{ membership : limits
+box |o--o{ membership : limits
+school ||--o{ year : runs
+school ||--o{ settings : configures
 school ||--o{ subscription : subscribes
 plan ||--o{ subscription : grants
 plan }o--o{ feature : includes
-school ||--o{ audit : traces
-user ||--o{ audit : performs
-box ||--o{ seq : numbers
+subscription }o--o{ feature : extra
+school |o--o{ audit : traces
+user |o--o{ audit : performs
 
 note bottom of user
-  Roles: PROMOTER, DIRECTOR, SUPERVISOR,
-  CASHIER, ACCOUNTANT, CGA_ADMIN.
-  School and operational scope are held by
-  user_school_membership. A cashier is limited
-  to the assigned cash_box.
-end note
-
-note bottom of seq
-  Gap-free numbering (receipts, vouchers,
-  payslips): one row per scope and year, locked
-  with SELECT FOR UPDATE inside the same DB
-  transaction as the operation.
+  Roles: promoter, director, supervisor,
+  cashier, accountant, cga_admin.
+  Inherits Django AbstractUser (password,
+  groups, permissions, dates, names, email).
+  Login accepts username or email; after a
+  configured number of failures the account is
+  locked until locked_until.
 end note
 
 note bottom of school
-  Tenant root. Every table in every app also
-  carries school_id, created_at, created_by,
-  updated_at.
-end note
-
-note bottom of box
-  Grey entities are external references,
-  defined in another app (treasury here).
+  Tenant root. School-scoped models carry
+  school_id directly or reach it transitively
+  through a FK (TENANT_FK_PATHS in core/views.py).
+  Reads are filtered by membership; writes are
+  fail-closed. cga_admin sees all schools.
 end note
 
 note bottom of membership
-  Unique (user, school). direction and cash_box
-  are optional for platform administrators and
-  are used to enforce tenant and cash-box isolation.
+  Unique (user, school) and at most one active
+  primary membership per user. role overrides
+  the global User.role in the active school;
+  direction and cash_box are optional and
+  confine the operator to an operational scope.
+end note
+
+note bottom of year
+  Unique (school, name); at most one active
+  year per school; end_date > start_date.
+end note
+
+note bottom of settings
+  Controls outflow approval thresholds,
+  overpayment policy and document layout
+  consumed by the frontend (paper size,
+  logo, header, footer).
+end note
+
+note bottom of audit
+  Append-only: save() rejects updates and
+  delete() raises. entity_id is a string so
+  non-integer identifiers can be recorded.
+end note
+
+note bottom of seq
+  One row per (scope, year), locked with
+  SELECT FOR UPDATE when allocating receipt,
+  voucher and payslip numbers. No school or
+  cash-box FK: scope encodes prefix + direction
+  letter (for example REC-P).
 end note
 
 @enduml
