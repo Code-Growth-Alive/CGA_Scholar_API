@@ -1,17 +1,25 @@
-from decimal import Decimal
-
 from django.db import transaction as db_transaction
 from django.utils import timezone
-from django.http import HttpResponse
-from rest_framework import status, viewsets
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from core.views import CreatedByMixin, SchoolScopedViewSetMixin
-from core.pdf import html_table, render_pdf
-from saas.models import SchoolSettings
+from core.notifications import send_notification
+from core.views import (
+    CreatedByMixin,
+    RolePermission,
+    SchoolScopedViewSetMixin,
+    accessible_school_ids,
+)
+from saas.models import School
 
 from .models import (
+    Allocation,
+    AllocationRule,
     Attachment,
     CashBox,
     CashClosure,
@@ -19,7 +27,10 @@ from .models import (
     ExchangeRate,
     Transaction,
 )
+from .services import allocate_transaction, reverse_allocations, revenue_allocation_report
 from .serializers import (
+    AllocationRuleSerializer,
+    AllocationSerializer,
     AttachmentSerializer,
     CashBoxSerializer,
     CashClosureSerializer,
@@ -29,12 +40,29 @@ from .serializers import (
 )
 
 
+class CashierWriteRestriction(permissions.BasePermission):
+    message = "Cette opération est réservée à la comptabilité et à la direction."
+
+    def has_permission(self, request, view):
+        if getattr(request.user, "role", None) != "cashier":
+            return True
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return (
+            view.__class__.__name__ == "TransactionViewSet"
+            and getattr(view, "action", None) == "create"
+        )
+
+
 class CashBoxViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
     allowed_roles = {"promoter", "director", "accountant", "cashier"}
     queryset = CashBox.objects.all().select_related("direction", "cashier")
     serializer_class = CashBoxSerializer
     filterset_fields = ["school", "direction", "is_active"]
     search_fields = ["code", "label"]
+
+    def get_permissions(self):
+        return [*super().get_permissions(), CashierWriteRestriction()]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -44,6 +72,9 @@ class CashBoxViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
             ) | queryset.filter(
                 user_memberships__user=self.request.user
             )
+            school_ids = self._accessible_school_ids()
+            if school_ids is not None:
+                queryset = queryset.filter(school_id__in=school_ids)
         return queryset.distinct()
 
     @action(detail=True, methods=["get"])
@@ -73,47 +104,6 @@ class CashBoxViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
                 qs = qs.filter(date__range=(year.start_date, year.end_date))
         return Response(TransactionSerializer(qs, many=True).data)
 
-    @action(detail=True, methods=["get"], url_path="balance-sheet.pdf")
-    def balance_sheet_pdf(self, request, pk=None):
-        box = self.get_object()
-        qs = box.transactions.filter(status=Transaction.Status.POSTED)
-        if request.query_params.get("from"):
-            qs = qs.filter(date__gte=request.query_params["from"])
-        if request.query_params.get("to"):
-            qs = qs.filter(date__lte=request.query_params["to"])
-        usd_balance = sum(
-            (tx.signed_amount for tx in qs if tx.currency == "USD"),
-            Decimal("0.00"),
-        )
-        cdf_balance = sum(
-            (tx.signed_amount for tx in qs if tx.currency == "CDF"),
-            Decimal("0.00"),
-        )
-        rows = [
-            (
-                tx.date,
-                tx.number,
-                tx.get_type_display(),
-                f"{tx.signed_amount} {tx.currency}",
-            )
-            for tx in qs.order_by("date", "id")
-        ]
-        body = (
-            f"<h1>État de caisse — {box.label}</h1>"
-            f"<p>Solde USD : <strong>{usd_balance}</strong> · "
-            f"Solde CDF : <strong>{cdf_balance}</strong></p>"
-            + html_table(["Date", "Numéro", "Type", "Montant"], rows)
-        )
-        school_settings, _ = SchoolSettings.objects.get_or_create(school=box.school)
-        pdf = render_pdf(
-            title=f"État de caisse {box.code}",
-            body_html=body,
-            school=box.school,
-            school_settings=school_settings,
-        )
-        return _pdf_response(pdf, f"etat-caisse-{box.code}.pdf")
-
-
 class ExpenseCategoryViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
     allowed_roles = {"promoter", "director", "accountant"}
     queryset = ExpenseCategory.objects.all()
@@ -137,7 +127,10 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
         "cash_box", "student", "fee_item", "category"
     )
     serializer_class = TransactionSerializer
-    filterset_fields = ["cash_box", "type", "status", "currency", "student"]
+    filterset_fields = ["cash_box", "type", "status", "currency", "student", "allocation_bucket"]
+
+    def get_permissions(self):
+        return [*super().get_permissions(), CashierWriteRestriction()]
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -147,14 +140,46 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
             ) | queryset.filter(
                 cash_box__user_memberships__user=self.request.user
             )
+            school_ids = self._accessible_school_ids()
+            if school_ids is not None:
+                queryset = queryset.filter(school_id__in=school_ids)
         return queryset.distinct()
+
+    def create(self, request, *args, **kwargs):
+        key = request.data.get("idempotency_key") or request.headers.get("Idempotency-Key")
+        if key:
+            school_id = request.data.get("school")
+            if not school_id:
+                school_ids = self._accessible_school_ids()
+                if school_ids and len(school_ids) == 1:
+                    school_id = next(iter(school_ids))
+            existing = Transaction.objects.filter(
+                school_id=school_id, idempotency_key=str(key)[:100]
+            ).first()
+            if existing and self.get_queryset().filter(pk=existing.pk).exists():
+                return Response(
+                    TransactionSerializer(existing).data,
+                    status=status.HTTP_201_CREATED,
+                )
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         data = serializer.validated_data
         cash_box = data["cash_box"]
         tx_type = data["type"]
         tx_date = data.get("date", timezone.now().date())
-        idempotency_key = data.get("idempotency_key")
+        idempotency_key = data.get("idempotency_key") or self.request.headers.get(
+            "Idempotency-Key"
+        )
+        if idempotency_key:
+            data["idempotency_key"] = str(idempotency_key)[:100]
+        else:
+            data.pop("idempotency_key", None)
+        if (
+            self.request.user.role == "cashier"
+            and tx_type != Transaction.Type.STUDENT_PAYMENT
+        ):
+            raise PermissionDenied("Les caissiers ne peuvent enregistrer que des paiements scolaires.")
         with db_transaction.atomic():
             if idempotency_key:
                 existing = Transaction.objects.filter(
@@ -164,27 +189,13 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
                     serializer.instance = existing
                     return existing
             number = Transaction.allocate_number(cash_box, tx_type, tx_date)
-            serializer.save(
+            transaction = serializer.save(
                 number=number, created_by=self.request.user,
                 posted_at=timezone.now(),
             )
+            self._audit("create", transaction)
+            allocate_transaction(transaction, actor=self.request.user)
         return serializer.instance
-
-    @action(detail=True, methods=["get"], url_path="receipt.pdf")
-    def receipt_pdf(self, request, pk=None):
-        tx = self.get_object()
-        if tx.type != Transaction.Type.STUDENT_PAYMENT:
-            return Response(
-                {"detail": "Cette opération n'est pas un paiement élève."},
-                status=status.HTTP_409_CONFLICT,
-            )
-        return _transaction_pdf_response(tx, "Reçu de paiement", "reçu")
-
-    @action(detail=True, methods=["get"], url_path="voucher.pdf")
-    def voucher_pdf(self, request, pk=None):
-        tx = self.get_object()
-        title = "Bon de sortie" if tx.is_outflow else "Bon de recette"
-        return _transaction_pdf_response(tx, title, "bon")
 
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
@@ -205,6 +216,15 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
         tx.reason = f"{tx.reason or ''} Rejet: {reason}".strip()
         tx.save(update_fields=["status", "reason", "updated_at"])
         self._audit("reject", tx)
+        send_notification(
+            "transaction_rejected",
+            user=tx.created_by,
+            school=tx.school,
+            message=(
+                f"La transaction {tx.number} de {tx.amount} {tx.currency} a été rejetée. "
+                f"Motif : {reason}"
+            ),
+        )
         return Response(TransactionSerializer(tx).data)
 
     @action(detail=True, methods=["post"])
@@ -219,8 +239,18 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
         tx.status = Transaction.Status.POSTED
         tx.approved_by = request.user
         tx.posted_at = timezone.now()
-        tx.save(update_fields=["status", "approved_by", "posted_at"])
+        tx.save(update_fields=["status", "approved_by", "posted_at", "updated_at"])
         self._audit("approve", tx)
+        allocate_transaction(tx, actor=request.user)
+        send_notification(
+            "transaction_approved",
+            user=tx.created_by,
+            school=tx.school,
+            message=(
+                f"La transaction {tx.number} de {tx.amount} {tx.currency} a été approuvée "
+                "et comptabilisée."
+            ),
+        )
         return Response(TransactionSerializer(tx).data)
 
     @action(detail=True, methods=["post"])
@@ -233,9 +263,14 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
                 {"reason": ["Un motif est requis."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if original.status == Transaction.Status.REVERSED:
+        if original.status in (Transaction.Status.REVERSED, Transaction.Status.REJECTED):
             return Response(
-                {"detail": "Déjà extournée."},
+                {"detail": "Déjà extournée ou rejetée."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if original.reversal_of_id:
+            return Response(
+                {"detail": "Une écriture d'extourne ne peut pas être extournée."},
                 status=status.HTTP_409_CONFLICT,
             )
         counter_type = (
@@ -259,15 +294,69 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
                 method=original.method,
                 reason=reason,
                 student=original.student,
+                fee_item=original.fee_item,
+                category=original.category,
+                allocation_bucket=original.allocation_bucket,
                 status=Transaction.Status.POSTED,
                 reversal_of=original,
                 approved_by=request.user,
                 posted_at=timezone.now(),
             )
-            original.status = Transaction.Status.REVERSED
-            original.save(update_fields=["status"])
+            Transaction.objects.filter(pk=original.pk).update(
+                status=Transaction.Status.REVERSED
+            )
+            reverse_allocations(original, reason, actor=request.user)
         self._audit("reverse", reversal)
+        send_notification(
+            "transaction_reversed",
+            user=original.created_by,
+            school=original.school,
+            message=(
+                f"La transaction {original.number} de {original.amount} {original.currency} "
+                f"a été extournée. Motif : {reason}"
+            ),
+        )
         return Response(TransactionSerializer(reversal).data)
+
+
+class AllocationRuleViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
+    allowed_roles = {"promoter", "director", "accountant"}
+    queryset = AllocationRule.objects.all().select_related("school", "cash_box").prefetch_related("lines")
+    serializer_class = AllocationRuleSerializer
+    filterset_fields = ["school", "code", "is_active", "source_type"]
+
+
+class AllocationViewSet(SchoolScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
+    allowed_roles = {"promoter", "director", "accountant"}
+    queryset = Allocation.objects.all().select_related(
+        "source", "rule", "line", "cash_box"
+    )
+    serializer_class = AllocationSerializer
+    filterset_fields = ["school", "source", "bucket", "status", "currency", "is_reversal"]
+
+
+class RevenueAllocationReportView(APIView):
+    """GET /finance/revenue-allocation/ — tableau financier et réconciliation."""
+
+    permission_classes = [permissions.IsAuthenticated, RolePermission]
+    allowed_roles = {"promoter", "director", "accountant"}
+
+    @extend_schema(operation_id="revenue_allocation_report", responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        school_ids = accessible_school_ids(request.user)
+        if school_ids is None:
+            requested = request.query_params.get("school")
+            school_ids = (
+                [requested]
+                if requested
+                else list(School.objects.values_list("pk", flat=True))
+            )
+        elif not school_ids:
+            raise PermissionDenied("Aucun établissement associé à votre compte.")
+        report = revenue_allocation_report(
+            school_ids, request.query_params.get("currency", "USD")
+        )
+        return Response(report)
 
 
 class AttachmentViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
@@ -283,36 +372,3 @@ class CashClosureViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
     queryset = CashClosure.objects.all().select_related("cash_box")
     serializer_class = CashClosureSerializer
     filterset_fields = ["cash_box", "date", "currency"]
-
-
-def _pdf_response(content, filename):
-    response = HttpResponse(content, content_type="application/pdf")
-    response["Content-Disposition"] = f'inline; filename="{filename}"'
-    return response
-
-
-def _transaction_pdf_response(transaction, title, document_kind):
-    school_settings, _ = SchoolSettings.objects.get_or_create(school=transaction.school)
-    student = transaction.student
-    counterparty = (
-        f"{student.get_full_name()} ({student.matricule})"
-        if student else transaction.counterparty or "—"
-    )
-    body = (
-        f"<h1>{title}</h1>"
-        f"<p><strong>N° :</strong> {transaction.number}</p>"
-        f"<p><strong>Date :</strong> {transaction.date}</p>"
-        f"<p><strong>Bénéficiaire / payeur :</strong> {counterparty}</p>"
-        f"<p><strong>Caisse :</strong> {transaction.cash_box.label}</p>"
-        f"<p><strong>Motif :</strong> {transaction.reason or '—'}</p>"
-        f"<h2>Montant : {transaction.amount} {transaction.currency}</h2>"
-        f"<p>Mode : {transaction.get_method_display()}</p>"
-        f"<p>Document : {document_kind.upper()}</p>"
-    )
-    pdf = render_pdf(
-        title=title,
-        body_html=body,
-        school=transaction.school,
-        school_settings=school_settings,
-    )
-    return _pdf_response(pdf, f"{document_kind}-{transaction.number}.pdf")
