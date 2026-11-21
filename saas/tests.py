@@ -1,10 +1,13 @@
 from datetime import date, timedelta
 
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import School, SchoolSettings, SchoolYear, User
+from core.notifications import notification_recipients
+
+from .models import School, SchoolSettings, SchoolYear, User, UserSchoolMembership
 
 
 def make_school(name="Test School"):
@@ -80,6 +83,7 @@ class SchoolSettingsTests(TestCase):
         self.assertEqual(s.outflow_approval_threshold_usd, 0)
 
 
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class AuthFlowTests(TestCase):
     def setUp(self):
         from django.core.cache import cache
@@ -89,6 +93,10 @@ class AuthFlowTests(TestCase):
         self.user = User.objects.create_user(
             "alice", email="alice@example.com", password="secret123",
             role=User.Role.DIRECTOR, is_active=True,
+        )
+        self.school = make_school("École Alice")
+        UserSchoolMembership.objects.create(
+            user=self.user, school=self.school, is_primary=True
         )
 
     def test_login_by_username_and_email(self):
@@ -100,6 +108,49 @@ class AuthFlowTests(TestCase):
             self.assertIn("access", resp.data)
             self.assertIn("refresh", resp.data)
             self.assertEqual(resp.data["user"]["role"], User.Role.DIRECTOR)
+
+    def test_login_prefers_email_field_case_insensitive(self):
+        resp = self.client.post(
+            "/api/auth/login/",
+            {"email": "ALICE@EXAMPLE.COM", "password": "secret123"},
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertIn("access", resp.data)
+
+    def test_email_is_required_normalized_and_unique(self):
+        missing = self.client.post(
+            "/api/auth/register/",
+            {
+                "username": "noemail",
+                "password": "strongpass123",
+                "password_confirm": "strongpass123",
+            },
+            format="json",
+        )
+        self.assertEqual(missing.status_code, 400, missing.content)
+        self.assertIn("email", missing.data)
+
+        created = self.client.post(
+            "/api/auth/register/",
+            {
+                "username": "mixed", "email": "Mixed.Case@Example.COM",
+                "password": "strongpass123", "password_confirm": "strongpass123",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        self.assertEqual(User.objects.get(username="mixed").email, "mixed.case@example.com")
+
+        duplicate = self.client.post(
+            "/api/auth/register/",
+            {
+                "username": "duplicate", "email": "MIXED.CASE@example.com",
+                "password": "strongpass123", "password_confirm": "strongpass123",
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 400, duplicate.content)
+        self.assertIn("email", duplicate.data)
 
     def test_login_wrong_password_increments_and_locks(self):
         for _ in range(4):
@@ -231,6 +282,58 @@ class AuthFlowTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("adminreset123"))
+
+    def test_password_reset_email_goes_only_to_affected_user(self):
+        User.objects.create_superuser("root", email="root@example.com", password="x")
+        mail.outbox.clear()
+        resp = self.client.post(
+            "/api/auth/forgot-password/", {"email": "ALICE@EXAMPLE.COM"}
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
+        self.assertIn("reset-password", mail.outbox[0].body)
+
+    def test_password_changed_notifies_user_and_platform_admins(self):
+        User.objects.create_superuser("root", email="root@example.com", password="x")
+        self._login()
+        mail.outbox.clear()
+        resp = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "old_password": "secret123",
+                "new_password": "newsecret123",
+                "new_password_confirm": "newsecret123",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        recipients = sorted(address for message in mail.outbox for address in message.to)
+        self.assertEqual(recipients, ["alice@example.com", "root@example.com"])
+
+    def test_notification_recipients_include_owner_directors_and_admins(self):
+        User.objects.create_superuser("root", email="root@example.com", password="x")
+        owner = User.objects.create_user(
+            "owner", email="owner@example.com", password="x", role=User.Role.DIRECTOR
+        )
+        director = User.objects.create_user(
+            "otherdir", email="dir@example.com", password="x", role=User.Role.DIRECTOR
+        )
+        UserSchoolMembership.objects.create(
+            user=director, school=self.school, role=User.Role.DIRECTOR, is_active=True
+        )
+        self.school.owner = owner
+        self.school.save(update_fields=["owner"])
+
+        self.assertEqual(
+            set(notification_recipients(user=self.user, school=self.school)),
+            {
+                "alice@example.com",
+                "owner@example.com",
+                "dir@example.com",
+                "root@example.com",
+            },
+        )
 
     def test_me_patch_cannot_escalate_role(self):
         self._login()
