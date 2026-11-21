@@ -19,139 +19,198 @@ skinparam entity<<external>> {
 ' ---------- Treasury ----------
 package "Treasury" #FAECE7 {
   entity "cash_box" as box {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
+    school_id : bigint <<FK>>
     code : string
     label : string
-    section_id : int <<FK>>
+    direction_id : bigint <<FK>>
+    cashier_id : bigint <<FK,UNIQUE>>
+    is_active : boolean
   }
   entity "expense_category" as category {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
+    school_id : bigint <<FK>>
     label : string
-    section_id : int <<FK>>
+    direction_id : bigint <<FK>>
+    is_active : boolean
+  }
+  entity "exchange_rate" as rate {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    date : date
+    source_currency : string
+    target_currency : string
+    rate : decimal
+    set_by : bigint <<FK>>
   }
   entity "transaction" as trx {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    cash_box_id : int <<FK>>
+    school_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
     type : string
     number : string
     date : date
     amount : decimal
     currency : string
-    exchange_rate : decimal
+    exchange_rate_id : bigint <<FK>>
     method : string
     reference : string
     reason : string
     counterparty : string
-    student_id : int <<FK>>
-    fee_item_id : int <<FK>>
-    category_id : int <<FK>>
+    student_id : bigint <<FK>>
+    fee_item_id : bigint <<FK>>
+    category_id : bigint <<FK>>
     payroll_ref : string
+    allocation_bucket : string
     status : string
-    reversal_of_id : int <<FK>>
-    idempotency_key : string <<UNIQUE>>
-    approved_by : int <<FK>>
+    reversal_of_id : bigint <<FK>>
+    idempotency_key : string
+    approved_by : bigint <<FK>>
+    posted_at : datetime
   }
   entity "attachment" as attachment {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    transaction_id : int <<FK>>
+    transaction_id : bigint <<FK>>
     file : string
   }
   entity "cash_closure" as closure {
-    *id : int <<PK>>
+    *id : bigint <<PK>>
     --
-    cash_box_id : int <<FK>>
+    school_id : bigint <<FK>>
+    cash_box_id : bigint <<FK>>
     date : date
+    currency : string
     theoretical_balance : decimal
     counted_balance : decimal
     gap : decimal
   }
-  entity "exchange_rate" as rate {
-    *id : int <<PK>>
+  entity "allocation_rule" as rule {
+    *id : bigint <<PK>>
     --
-    date : date
-    source_currency : string
-    target_currency : string
-    rate : decimal
-    set_by : int <<FK>>
+    school_id : bigint <<FK>>
+    code : string
+    label : string
+    source_type : string
+    cash_box_id : bigint <<FK>>
+    is_active : boolean
   }
-  entity "printed_piece" as piece {
-    *id : int <<PK>>
+  entity "allocation_rule_line" as rule_line {
+    *id : bigint <<PK>>
     --
-    transaction_id : int <<FK>>
-    payslip_id : int <<FK>>
-    type : string
-    print_count : int
-    last_printed_at : datetime
+    rule_id : bigint <<FK>>
+    bucket : string
+    percent : decimal
+  }
+  entity "allocation" as allocation {
+    *id : bigint <<PK>>
+    --
+    school_id : bigint <<FK>>
+    source_id : bigint <<FK>>
+    rule_id : bigint <<FK>>
+    line_id : bigint <<FK>>
+    bucket : string
+    amount : decimal
+    currency : string
+    cash_box_id : bigint <<FK>>
+    status : string
+    is_reversal : boolean
+    reversal_of_id : bigint <<FK>>
+    reason : string
   }
 }
 
 ' ---------- External references ----------
-entity "section" as section <<external>>
-entity "student" as student <<external>>
-entity "fee_item" as fee_item <<external>>
+entity "direction (academic)" as direction <<external>>
+entity "student (academic)" as student <<external>>
+entity "fee_item (fees)" as fee_item <<external>>
+entity "user (saas)" as user <<external>>
+entity "sequence_counter (core)" as seq <<external>>
 
 ' ---------- Relationships ----------
-section ||--o{ box : owns
-section ||--o{ category : scopes
+direction ||--o{ box : owns
+direction |o--o{ category : scopes
 box ||--o{ trx : records
 student |o--o{ trx : pays
 fee_item |o--o{ trx : settles
 category |o--o{ trx : classifies
+rate |o--o{ trx : converts
+user |o--o{ trx : approves
 trx |o--o| trx : reverses
 trx ||--o{ attachment : attached
-trx ||--o{ piece : printed
 box ||--o{ closure : closes
 
-note bottom of trx
-  Append-only ledger, never edited or deleted.
-  Types: STUDENT_PAYMENT, OTHER_INCOME, EXPENSE,
-  BANK_DEPOSIT, SALARY_PAYMENT, SALARY_ADVANCE.
-  Statuses: PENDING_APPROVAL, POSTED, REVERSED,
-  REJECTED.
-  Methods: CASH, BANK, MOBILE_MONEY (reference
-  mandatory for the last two).
-  Corrections via reversal_of_id only; retries
-  are deduplicated by idempotency_key.
-end note
+box |o--o{ rule : scopes
+rule ||--o{ rule_line : contains
+trx ||--o{ allocation : allocates
+rule ||--o{ allocation : applied_by
+rule_line |o--o{ allocation : used_by
+box ||--o{ allocation : holds_funds
+allocation |o--o| allocation : reverses
+trx ..> seq : allocate_number(scope,year)
 
 note bottom of trx
-  Numbering per cash box, format
-  REC-P-2026-000123 / BIN- / BOUT-, allocated
-  inside the same DB transaction via
-  saas.sequence_counter (no gap, no duplicate).
+  Append-only ledger: a POSTED transaction
+  cannot be edited or deleted; corrections are
+  reversals (reversal_of_id + reason).
+  Types: STUDENT_PAYMENT, OTHER_INCOME,
+  EXPENSE, BANK_DEPOSIT, SALARY_PAYMENT,
+  SALARY_ADVANCE.
+  Statuses: PENDING_APPROVAL, POSTED,
+  REVERSED, REJECTED.
+  Methods: CASH, BANK, MOBILE_MONEY
+  (reference mandatory for the last two).
+  idempotency_key is unique per school when
+  present; retries return the same row.
+  exchange_rate is a FK to exchange_rate.
+  Numbering per cash box, for example
+  REC-P-2026-000123, via sequence_counter.
 end note
 
 note bottom of box
-  A cashier sees only their assigned box;
-  no operation may post on another school's or
-  another section's box. Rejected pending
-  outflows require a reason and are audited.
+  A cashier sees only their assigned cash box
+  (cashier is OneToOne). School and direction
+  consistency are checked on every posting.
 end note
 
 note bottom of closure
-  Daily: cashier enters the counted balance,
-  the system computes gap vs. theoretical.
+  Daily, per cash box and currency:
+  gap = counted_balance - theoretical_balance.
 end note
 
-note bottom of piece
-  Duplicata tracking: reprints are stamped
-  DUPLICATA. Exactly one of transaction_id /
-  payslip_id is set (payslip_id lives in the
-  payroll app).
+note bottom of rule
+  Configurable per school and revenue category.
+  The seeded SCHOOL_FEES rule matches
+  STUDENT_PAYMENT and splits 60% PERSONNEL /
+  40% OPERATIONS. Other categories get their
+  own rules; no blanket 60/40 split.
 end note
 
-note bottom of student
-  Grey entities are external references,
-  defined in the academic (section, student)
-  and fees (fee_item) apps.
-  created_by (cashier) and approved_by
-  reference saas.user; SALARY_PAYMENT and
-  SALARY_ADVANCE rows are created by the
-  payroll app.
+note bottom of rule_line
+  One row per bucket; percentages are normalized
+  and the rounding remainder goes to the last
+  line. Total may not exceed 100%.
+end note
+
+note bottom of allocation
+  Append-only allocation ledger. save() rejects
+  updates and delete() is forbidden. One active
+  allocation per (source, line); reversals are
+  separate is_reversal rows with reversal_of and
+  a reason. signed_amount is negative for a
+  reversal. Bucket funds sit on cash_box, and
+  expenses carry allocation_bucket for
+  reconciliation of collected, allocated, spent
+  and remaining amounts.
+end note
+
+note bottom of user
+  Grey entities are external references defined
+  in academic, fees, saas and core.
 end note
 
 @enduml
