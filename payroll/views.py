@@ -4,8 +4,8 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from core.notifications import send_notification
 from core.views import CreatedByMixin, SchoolScopedViewSetMixin
-from core.pdf import html_table, render_pdf
 from treasury.models import Transaction
 
 from .models import Payslip, PayslipLine, SalaryAdvance, SalaryContract
@@ -37,37 +37,6 @@ class PayslipViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelVie
     serializer_class = PayslipSerializer
     filterset_fields = ["staff", "period", "status", "currency"]
 
-    @action(detail=True, methods=["get"], url_path="payslip.pdf")
-    def payslip_pdf(self, request, pk=None):
-        payslip = self.get_object()
-        from saas.models import SchoolSettings
-        from treasury.views import _pdf_response
-
-        rows = [
-            (line.label, line.get_type_display(), line.amount, payslip.currency)
-            for line in payslip.lines.all()
-        ]
-        body = (
-            f"<h1>Fiche de paie {payslip.period}</h1>"
-            f"<p><strong>Personnel :</strong> {payslip.staff.get_full_name()}</p>"
-            f"<p><strong>Statut :</strong> {payslip.get_status_display()}</p>"
-            + html_table(["Libellé", "Type", "Montant", "Devise"], rows)
-            + f"<h2>Brut : {payslip.gross} {payslip.currency}</h2>"
-            f"<p>Retenues : {payslip.deductions} · Avance récupérée : "
-            f"{payslip.advance_recovered}</p>"
-            f"<h2>Net : {payslip.net} {payslip.currency}</h2>"
-        )
-        school_settings, _ = SchoolSettings.objects.get_or_create(
-            school=payslip.school
-        )
-        pdf = render_pdf(
-            title=f"Fiche de paie {payslip.period}",
-            body_html=body,
-            school=payslip.school,
-            school_settings=school_settings,
-        )
-        return _pdf_response(pdf, f"fiche-paie-{payslip.period}-{payslip.pk}.pdf")
-
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
         """POST /payslips/{id}/approve/ — Brouillon -> Approuvé (Directeur)."""
@@ -79,6 +48,15 @@ class PayslipViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelVie
             )
         payslip.status = Payslip.Status.APPROVED
         payslip.save(update_fields=["status"])
+        send_notification(
+            "payslip_approved",
+            user=payslip.staff,
+            school=payslip.school,
+            message=(
+                f"Votre fiche de paie {payslip.period} d'un montant net de "
+                f"{payslip.net} {payslip.currency} a été approuvée."
+            ),
+        )
         return Response(PayslipSerializer(payslip).data)
 
     @action(detail=True, methods=["post"])
@@ -98,7 +76,14 @@ class PayslipViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelVie
             )
         from treasury.models import CashBox
 
-        cash_box = CashBox.objects.get(pk=cash_box_id)
+        cash_box = CashBox.objects.filter(
+            pk=cash_box_id, school_id=payslip.school_id
+        ).first()
+        if cash_box is None:
+            return Response(
+                {"cash_box": ["Caisse introuvable dans cet établissement."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         with db_transaction.atomic():
             number = Transaction.allocate_number(
                 cash_box, Transaction.Type.SALARY_PAYMENT
@@ -113,6 +98,7 @@ class PayslipViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelVie
                 currency=payslip.currency,
                 reason=f"Fiche de paie {payslip.period} — {payslip.staff}",
                 payroll_ref=str(payslip.id),
+                allocation_bucket="PERSONNEL",
                 status=Transaction.Status.POSTED,
                 posted_at=timezone.now(),
             )
@@ -120,6 +106,15 @@ class PayslipViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelVie
             payslip.transaction = trx
             payslip.number = number
             payslip.save(update_fields=["status", "transaction", "number"])
+        send_notification(
+            "payslip_paid",
+            user=payslip.staff,
+            school=payslip.school,
+            message=(
+                f"Votre fiche de paie {payslip.period} d'un montant net de "
+                f"{payslip.net} {payslip.currency} a été payée."
+            ),
+        )
         return Response(PayslipSerializer(payslip).data)
 
 
