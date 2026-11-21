@@ -107,7 +107,8 @@ curl -X POST http://localhost:8000/api/auth/reset-password/ \
 
 En `DEBUG`, la réponse de `forgot-password` contient `uid` et `token`
 (l'e-mail part sur la console). En production, configurez `EMAIL_BACKEND`,
-`DEFAULT_FROM_EMAIL` et `FRONTEND_URL`.
+`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
+`EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` et `FRONTEND_URL`.
 
 ### Présence
 
@@ -229,3 +230,16 @@ curl -X POST http://localhost:8000/api/transactions/12/reject/ \
 Les créations, modifications, approbations, rejets et contre-passations
 alimentent `/api/audit/`. Le journal est immuable et restreint à
 l'établissement de l'utilisateur.
+
+## 7. Exemples CSV pour simulation
+
+Trois fichiers importables via `POST /api/bulk/imports/` sont fournis :
+
+| Fichier | `kind` | Contenu |
+|---|---|---|
+| `docs/examples/csv/students.csv` | `students` | 3 élèves `sim_student_*` (e-mails `@example.test`). |
+| `docs/examples/csv/staff.csv` | `staff` | 3 agents `sim_*` (enseignant, administratif, soutien). |
+| `docs/examples/csv/debts.csv` | `debts` | 3 dettes sur les matricules du seed et l'année `2027-2028`. |
+
+Le format détaillé, les colonnes acceptées et la procédure d'aperçu/correction/commit
+sont décrits dans `docs/API_DOCUMENTATION.md`, section **Import CSV**.
