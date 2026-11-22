@@ -21,7 +21,8 @@ def _load_env_file(path):
 
 _load_env_file(BASE_DIR / ".env")
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("true", "1", "yes")
+#DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("true", "1", "yes")
+DEBUG = False
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
@@ -36,7 +37,7 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
         "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,testserver,api.codegrowthalive.com",
+        "localhost,127.0.0.1,[::1],testserver,api.codegrowthalive.com",
     ).split(",")
     if host.strip()
 ]
@@ -75,7 +76,7 @@ INSTALLED_APPS = [
 # ---------------------------------------------------------------------------
 
 MIDDLEWARE = [
-    "django.middleware.security.SecurityMiddleware",
+    "core.security.LocalhostAwareSecurityMiddleware",
     "core.logging.RequestIDMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
