@@ -139,7 +139,7 @@ python manage.py runserver
 # 1. Se connecter
 TOKEN=$(curl -s -X POST "http://localhost:8000/api/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username":"directeur","password":"password@2026"}' | jq -r .access)
+  -d '{"username":"directeur","password":"123456789"}' | jq -r .access)
 
 # 2. Lister les élèves
 curl "http://localhost:8000/api/students/" \
@@ -228,7 +228,7 @@ curl "http://localhost:8000/api/me/" \
 
 ### Points de Sécurité Documentés
 
-✅ Mot de passe public `password@2026` marqué comme "démo uniquement"  
+✅ Mot de passe public `123456789` marqué comme "démo uniquement"
 ✅ Mise en garde contre utilisation en production  
 ✅ Note sur l'authentification JWT  
 ✅ Filtrage par établissement expliqué  

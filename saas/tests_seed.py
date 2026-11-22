@@ -1,10 +1,15 @@
 from io import StringIO
 from decimal import Decimal
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db.models import Sum
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from academic.models import Assignment, Class, Direction, Staff, Student
@@ -24,8 +29,51 @@ from treasury.models import (
 )
 from treasury.services import revenue_allocation_report
 
-SEED_PASSWORD = "password@2026"
+SEED_PASSWORD = "123456789"
 FAST_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+class SeedDemoEntrypointTests(SimpleTestCase):
+    def test_direct_execution_from_commands_directory(self):
+        commands_dir = Path(__file__).resolve().parent / "management" / "commands"
+        environment = os.environ.copy()
+        environment.pop("PYTHONPATH", None)
+        result = subprocess.run(
+            [sys.executable, "seed_demo.py", "--reset", "--help"],
+            cwd=commands_dir,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("seed_demo", result.stdout)
+        self.assertIn("--reset", result.stdout)
+
+    def test_direct_execution_seeds_isolated_database(self):
+        project_root = Path(__file__).resolve().parent.parent
+        commands_dir = project_root / "saas" / "management" / "commands"
+        with TemporaryDirectory() as directory:
+            environment = os.environ.copy()
+            environment.pop("PYTHONPATH", None)
+            environment.update({
+                "DJANGO_SETTINGS_MODULE": "main.settings",
+                "DJANGO_SECRET_KEY": "test-only-secret-key",
+                "DB_ENGINE": "django.db.backends.sqlite3",
+                "DB_NAME": str(Path(directory) / "test.sqlite3"),
+            })
+            migrate = subprocess.run(
+                [sys.executable, str(project_root / "manage.py"), "migrate", "--noinput"],
+                cwd=project_root, env=environment, capture_output=True, text=True, timeout=120,
+            )
+            self.assertEqual(migrate.returncode, 0, migrate.stderr)
+            result = subprocess.run(
+                [sys.executable, "seed_demo.py"],
+                cwd=commands_dir, env=environment, capture_output=True, text=True, timeout=120,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Données de démonstration prêtes.", result.stdout)
+            self.assertIn("Élèves: 5", result.stdout)
 
 
 @override_settings(PASSWORD_HASHERS=FAST_HASHERS)
@@ -175,6 +223,21 @@ class SeedDemoTests(TestCase):
                 f"{username} n'a pas le mot de passe attendu",
             )
             self.assertTrue(user.is_active)
+
+    def test_seed_updates_existing_demo_passwords_only(self):
+        self._seed()
+        unrelated = User.objects.create_user(username="autre", password="unchanged-password")
+        for username in ("admin", "caissier", "eleve1"):
+            user = User.objects.get(username=username)
+            user.set_password("ancien-mot-de-passe")
+            user.save()
+
+        self._seed()
+
+        for username in ("admin", "caissier", "eleve1"):
+            self.assertTrue(User.objects.get(username=username).check_password(SEED_PASSWORD))
+        unrelated.refresh_from_db()
+        self.assertTrue(unrelated.check_password("unchanged-password"))
 
     def test_reset_recreates_same_volume(self):
         self._seed()

@@ -4,7 +4,7 @@
 
 **Base URL locale :** `http://localhost:8000/api`  
 **Base URL production :** `https://api.codegrowthalive.com/api`  
-**Mot de passe demo :** `password@2026`
+**Mot de passe demo :** `123456789`
 
 ---
 
@@ -22,7 +22,7 @@ python manage.py seed_demo --reset
 
 ## 2. Comptes Utilisateurs
 
-Après `seed_demo`, les 15 comptes suivants existent avec le mot de passe `password@2026` :
+Après `seed_demo`, les 15 comptes suivants existent avec le mot de passe `123456789` :
 
 ### Administrateurs
 
@@ -67,7 +67,7 @@ curl -X POST "http://localhost:8000/api/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{
     "username": "directeur",
-    "password": "password@2026"
+    "password": "123456789"
   }'
 ```
 
@@ -98,7 +98,7 @@ curl -X POST "http://localhost:8000/api/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{
     "email": "directeur@cgascholar.local",
-    "password": "password@2026"
+    "password": "123456789"
   }'
 ```
 
@@ -457,7 +457,7 @@ curl -X GET "http://localhost:8000/api/attendance/reports/?group_by=week&school_
 # Doit être exécuté avec le compte 'admin'
 TOKEN=$(curl -s -X POST "http://localhost:8000/api/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "password@2026"}' | jq -r .access)
+  -d '{"username": "admin", "password": "123456789"}' | jq -r .access)
 
 curl -X GET "http://localhost:8000/api/dashboard/super-admin/" \
   -H "Authorization: Bearer $TOKEN"
@@ -593,7 +593,7 @@ python manage.py test saas.tests_seed.TestSeedDemoCommand.test_seed_idempotent
 Les tests vérifient :
 - ✅ Idempotence du seed
 - ✅ Volume des données
-- ✅ Tous les 15 comptes avec `password@2026`
+- ✅ Tous les 15 comptes avec `123456789`
 - ✅ Relations et memberships
 - ✅ Répartition 60/40 des frais
 - ✅ Login avec username et email

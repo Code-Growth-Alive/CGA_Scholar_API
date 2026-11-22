@@ -3,7 +3,7 @@
 Jeu de données local couvrant les modules SaaS, académique, présence, frais,
 trésorerie et paie.
 
-> **Sécurité :** le mot de passe commun `password@2026` est public et réservé
+> **Sécurité :** le mot de passe commun `123456789` est public et réservé
 > aux environnements de développement ou de test isolés. Ne déployez jamais
 > ces comptes sur un serveur accessible, ne réutilisez pas ce mot de passe et
 > ne lancez pas `seed_demo` sur l'API de production.
@@ -21,7 +21,7 @@ et chemins exposés par le schéma.
 ## 1. Création / réinitialisation
 
 ```bash
-# À exécuter contre une base locale de développement ou une base de test
+# Depuis le dossier contenant manage.py, contre une base locale ou de test
 # isolée. Ne jamais viser api.codegrowthalive.com.
 python manage.py seed_demo
 
@@ -29,6 +29,9 @@ python manage.py seed_demo
 python manage.py seed_demo --reset
 ```
 
+Depuis le dossier `saas/management/commands`, `python seed_demo.py` lance
+également la commande Django et accepte les mêmes options.
+Une nouvelle exécution met à jour le mot de passe des comptes de démonstration.
 Le seed est idempotent. `--reset` ne supprime pas un compte homonyme qui
 appartient à un autre établissement ; si un nom réservé est déjà utilisé hors
 du périmètre de démonstration, la commande s'arrête sans modifier ce compte.
@@ -106,7 +109,7 @@ renvoyés par cet environnement.
 ```bash
 curl -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username": "directeur", "password": "password@2026"}'
+  -d '{"username": "directeur", "password": "123456789"}'
 ```
 
 La connexion accepte aussi l'e-mail :
@@ -114,7 +117,7 @@ La connexion accepte aussi l'e-mail :
 ```bash
 curl -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"email": "directeur@cgascholar.local", "password": "password@2026"}'
+  -d '{"email": "directeur@cgascholar.local", "password": "123456789"}'
 ```
 
 ### Inscription
@@ -151,7 +154,7 @@ En `DEBUG`, la réponse de `forgot-password` contient `uid` et `token`
 ```bash
 TOKEN=$(curl -s -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username": "directeur", "password": "password@2026"}' | jq -r .access)
+  -d '{"username": "directeur", "password": "123456789"}' | jq -r .access)
 
 curl "$API_BASE_URL/attendance/reports/?group_by=week" \
   -H "Authorization: Bearer $TOKEN"
@@ -175,7 +178,7 @@ pour la période.
 ```bash
 TOKEN=$(curl -s -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "password@2026"}' | jq -r .access)
+  -d '{"username": "admin", "password": "123456789"}' | jq -r .access)
 
 curl "$API_BASE_URL/dashboard/super-admin/" \
   -H "Authorization: Bearer $TOKEN"
@@ -193,8 +196,8 @@ python manage.py test saas.tests_seed
 python manage.py test
 ```
 
-Les six tests vérifient l'idempotence du seed, le volume des données et que
-**tous les 15 comptes** ont le mot de passe `password@2026`. Ils vérifient
+Les tests vérifient l'idempotence du seed, le volume des données et que
+**tous les 15 comptes** ont le mot de passe `123456789`. Ils vérifient
 également les relations/memberships, la répartition 60/40, le login et la
 recherche caissier, le reset et la protection contre les collisions de noms.
 

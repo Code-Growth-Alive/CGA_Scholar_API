@@ -135,7 +135,7 @@ python manage.py runserver
 # 3. Se connecter
 curl -X POST "http://localhost:8000/api/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username":"directeur","password":"password@2026"}'
+  -d '{"username":"directeur","password":"123456789"}'
 
 # 4. Utiliser le token
 export TOKEN="eyJ0eXAi..."
@@ -152,7 +152,7 @@ curl "http://localhost:8000/api/me/" \
 | `caissier` | caissier@cgascholar.local | CASHIER | Admin |
 | `eleve1` | eleve1@cgascholar.local | — | Étudiant |
 
-👉 Tous avec `password@2026` - Voir [SEEDDATA_EXAMPLES.md](SEEDDATA_EXAMPLES.md) pour la liste complète
+👉 Tous avec `123456789` - Voir [SEEDDATA_EXAMPLES.md](SEEDDATA_EXAMPLES.md) pour la liste complète
 
 ---
 
@@ -189,7 +189,7 @@ curl "http://localhost:8000/api/me/" \
 ## 📌 Notes Importantes
 
 ### Sécurité
-⚠️ Le mot de passe `password@2026` est **public pour démo uniquement**  
+⚠️ Le mot de passe `123456789` est **public pour démo uniquement**
 🔒 **Ne jamais utiliser en production**  
 🔐 Changer tous les mots de passe sur `api.codegrowthalive.com`
 

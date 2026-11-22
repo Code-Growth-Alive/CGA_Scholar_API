@@ -2,10 +2,23 @@
 
 Usage :
     python manage.py seed_demo [--reset]
+    python saas/management/commands/seed_demo.py [--reset]
 
-Tous les comptes créés utilisent le mot de passe : password@2026
+Tous les comptes créés utilisent le mot de passe : 123456789
 Ne lancez cette commande que dans une base de développement ou de test.
 """
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    project_root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(project_root))
+    from manage import main
+
+    sys.argv = [str(project_root / "manage.py"), "seed_demo", *sys.argv[1:]]
+    main()
+    sys.exit(0)
+
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -39,7 +52,7 @@ from treasury.models import (
 )
 from treasury.services import allocate_transaction, default_school_fee_rule
 
-PASSWORD = "password@2026"
+PASSWORD = "123456789"
 DEMO_SCHOOL = "École Démo CGA"
 DEMO_YEAR = "2026-2027"
 PAYSLIP_PERIOD = "2026-10"
@@ -89,7 +102,7 @@ FEES = [
 
 
 class Command(BaseCommand):
-    help = "Crée un jeu de données de démonstration complet (mot de passe : password@2026)."
+    help = f"Crée un jeu de données de démonstration complet (mot de passe : {PASSWORD})."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -653,7 +666,7 @@ class Command(BaseCommand):
         for label, value in counts.items():
             self.stdout.write(f"  - {label}: {value}")
         self.stdout.write("")
-        self.stdout.write("Comptes (mot de passe: password@2026) :")
+        self.stdout.write(f"Comptes (mot de passe: {PASSWORD}) :")
         self.stdout.write("  admin        -> CGA_ADMIN (superuser)")
         self.stdout.write("  promoteur    -> PROMOTER")
         self.stdout.write("  directeur    -> DIRECTOR")

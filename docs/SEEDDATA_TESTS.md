@@ -124,7 +124,7 @@ export API_BASE_URL="http://localhost:8000/api"
 # Connexion avec username
 TOKEN=$(curl -s -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username":"directeur","password":"password@2026"}' \
+  -d '{"username":"directeur","password":"123456789"}' \
   | jq -r .access)
 
 echo "Token: $TOKEN"
@@ -230,7 +230,7 @@ curl -s "$API_BASE_URL/students/" \
 # Connexion avec admin
 ADMIN_TOKEN=$(curl -s -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"password@2026"}' \
+  -d '{"username":"admin","password":"123456789"}' \
   | jq -r .access)
 
 # Accéder au dashboard
@@ -257,7 +257,7 @@ for user in admin promoteur directeur proviseur caissier caissier2 comptable ens
   echo "Test $user..."
   curl -s -X POST "$API_BASE_URL/auth/login/" \
     -H "Content-Type: application/json" \
-    -d "{\"username\":\"$user\",\"password\":\"password@2026\"}" \
+    -d "{\"username\":\"$user\",\"password\":\"123456789\"}" \
     | jq -r '.access' | grep -q "^eyJ" && echo "✓ $user OK" || echo "✗ $user FAILED"
 done
 ```
@@ -419,7 +419,7 @@ for u in users:
 # Vérifier tous les mots de passe
 all_ok = True
 for u in users:
-    if not u.check_password('password@2026'):
+    if not u.check_password('123456789'):
         print(f"✗ Mot de passe incorrect pour {u.username}")
         all_ok = False
 if all_ok:
@@ -434,7 +434,7 @@ exit()
 
 - [ ] Seeddata générées sans erreurs
 - [ ] 15 comptes utilisateurs créés
-- [ ] Tous les comptes avec `password@2026`
+- [ ] Tous les comptes avec `123456789`
 - [ ] 1 école "École Démo CGA" active
 - [ ] 1 année "2026-2027" active
 - [ ] 2 directions (PRIMARY, SECONDARY)
@@ -509,7 +509,7 @@ print(settings.SECRET_KEY)
 
 ✅ **Idempotence :** Lancer `seed_demo` plusieurs fois n'est pas destructif  
 ✅ **Isolation :** Toutes les données sont filtrées par établissement  
-✅ **Sécurité :** `password@2026` est public pour démo uniquement  
+✅ **Sécurité :** `123456789` est public pour démo uniquement
 ✅ **Production :** Ne jamais utiliser sur `api.codegrowthalive.com`  
 ✅ **Tests :** Les 10 tests du seed couvrent tous les scénarios  
 

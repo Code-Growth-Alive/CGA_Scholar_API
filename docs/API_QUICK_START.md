@@ -47,7 +47,7 @@ curl -X POST "http://localhost:8000/api/auth/login/" \
   -H "Content-Type: application/json" \
   -d '{
     "username": "directeur",
-    "password": "password@2026"
+    "password": "123456789"
   }'
 ```
 
@@ -71,10 +71,10 @@ curl "http://localhost:8000/api/me/" \
 
 ### 3. Comptes disponibles
 
-**Admin :** `admin` / `password@2026`  
-**Directeur :** `directeur` / `password@2026`  
-**Caissier :** `caissier` / `password@2026`  
-**Élève :** `eleve1` / `password@2026`  
+- **Admin :** `admin` / `123456789`
+- **Directeur :** `directeur` / `123456789`
+- **Caissier :** `caissier` / `123456789`
+- **Élève :** `eleve1` / `123456789`
 
 👉 **15 comptes disponibles** - voir [`SEEDDATA_EXAMPLES.md`](SEEDDATA_EXAMPLES.md)
 
@@ -211,7 +211,7 @@ curl -X POST "$API_BASE_URL/transactions/" \
 # Connexion avec 'admin'
 ADMIN_TOKEN=$(curl -s -X POST "$API_BASE_URL/auth/login/" \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"password@2026"}' | jq -r .access)
+  -d '{"username":"admin","password":"123456789"}' | jq -r .access)
 
 # Accéder au dashboard
 curl "$API_BASE_URL/dashboard/super-admin/" \
@@ -271,7 +271,7 @@ coverage html
 ## ⚠️ Points Importants
 
 🔐 **Sécurité :**
-- `password@2026` est public **pour démo uniquement**
+- `123456789` est public **pour démo uniquement**
 - Ne jamais utiliser sur production
 - Changer tous les mots de passe en production
 

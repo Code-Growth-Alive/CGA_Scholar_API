@@ -44,6 +44,22 @@ python manage.py runserver
 
 L'API locale est accessible sur <http://localhost:8000/api/> et Swagger sur <http://localhost:8000/api/docs/>.
 
+## Fichiers statiques au déploiement
+
+Après installation des dépendances et à chaque déploiement, exécutez depuis la
+racine du projet, avec l'environnement virtuel de l'application :
+
+```bash
+python manage.py collectstatic --noinput
+```
+
+Cette commande remplit `staticfiles/` et son manifeste, utilisés par WhiteNoise
+pour l'API navigable et l'administration. Redémarrez ensuite l'application
+Passenger selon la procédure de votre hébergeur. Un répertoire absent ou un
+manifeste incomplet peut provoquer une erreur 500 « Missing staticfiles manifest
+entry ». Le `Procfile` exécute cette commande pendant la phase de release,
+mais un déploiement Passenger autonome doit l'exécuter séparément.
+
 ## Données de démonstration
 
 Sur une **base locale ou de test isolée uniquement** :
@@ -61,7 +77,7 @@ Pour essayer la connexion **sur le serveur local**, après avoir lancé le seed 
 ```bash
 curl -X POST http://localhost:8000/api/auth/login/ \
   -H "Content-Type: application/json" \
-  -d '{"username":"directeur","password":"password@2026"}'
+  -d '{"username":"directeur","password":"123456789"}'
 ```
 
 La réponse contient notamment `access` et `refresh`. Envoyez le jeton d'accès dans l'en-tête `Authorization: Bearer <access>` pour les routes protégées. En production, utilisez uniquement des comptes réels autorisés.
