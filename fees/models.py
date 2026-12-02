@@ -8,7 +8,12 @@ from saas.models import CURRENCY_CHOICES
 
 
 class FeeItem(SchoolScopedModel):
-    """Frais de scolarité, d'inscription, frais de fonctionnement..."""
+    """Frais de scolarité, d'inscription, frais de fonctionnement, location de salle...
+
+    Portée : toute l'école (``direction`` vide), une direction, et/ou une
+    liste de classes précises (``classes``). Une classe hors portée ne peut
+    pas recevoir de barème pour cette rubrique.
+    """
 
     label = models.CharField(max_length=100)
     direction = models.ForeignKey(
@@ -18,6 +23,12 @@ class FeeItem(SchoolScopedModel):
         blank=True,
         related_name="fee_items",
     )
+    classes = models.ManyToManyField(
+        "academic.Class",
+        blank=True,
+        related_name="restricted_fee_items",
+        help_text="Vide = toutes les classes de la direction (ou de l'école).",
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -26,6 +37,27 @@ class FeeItem(SchoolScopedModel):
 
     def __str__(self):
         return self.label
+
+    def applicable_classes(self):
+        from academic.models import Class
+
+        queryset = Class.objects.filter(direction__school_id=self.school_id)
+        if self.direction_id:
+            queryset = queryset.filter(direction_id=self.direction_id)
+        if self.pk and self.classes.exists():
+            queryset = queryset.filter(pk__in=self.classes.values("pk"))
+        return queryset
+
+    def applies_to(self, school_class):
+        if school_class is None:
+            return False
+        if school_class.direction.school_id != self.school_id:
+            return False
+        if self.direction_id and school_class.direction_id != self.direction_id:
+            return False
+        if self.pk and self.classes.exists():
+            return self.classes.filter(pk=school_class.pk).exists()
+        return True
 
 
 class FeeScale(models.Model):
@@ -141,7 +173,7 @@ class StudentDebt(TimeStampedModel):
         overdue_installments = Installment.objects.filter(
             fee_scale__fee_item_id=self.fee_item_id,
             fee_scale__school_year_id=self.school_year_id,
-            due_date__lt=timezone.now().date(),
+            due_date__lt=timezone.localdate(),
         )
         for inst in overdue_installments:
             allocated = min(inst.amount, max(self.remaining, 0))

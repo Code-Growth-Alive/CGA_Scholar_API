@@ -1,16 +1,29 @@
 from django.apps import apps
+from django.db.models import Q
 from django.forms.models import model_to_dict
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from .models import AuditLog
-from .serializers import AuditLogSerializer
+from .models import ApprovalRequest, AuditLog
+from .rbac import (
+    has_permission,
+    request_permissions,
+    scoped_direction_id,
+)
+from .serializers import (
+    ApprovalDecisionSerializer,
+    ApprovalRequestSerializer,
+    AuditLogSerializer,
+)
 from .tenancy import (
     accessible_school_ids,
     effective_role,
     is_platform_admin,
     resolve_active_school_id,
+    resolve_school_year,
 )
 
 TENANT_FK_PATHS = {
@@ -111,20 +124,58 @@ class CreatedByMixin:
         instance.delete()
 
 
+def required_permissions(view, request):
+    """Permissions exigées par la vue pour cette requête (au moins une suffit).
+
+    Ordre de résolution : ``action_permissions[action]`` puis
+    ``permission_scope`` (``<scope>.view`` en lecture, ``<scope>.manage`` en
+    écriture) puis ``required_permissions`` (vues APIView).
+    """
+    action_name = getattr(view, "action", None)
+    action_map = getattr(view, "action_permissions", None) or {}
+    if action_name in action_map:
+        required = action_map[action_name]
+    else:
+        scope = getattr(view, "permission_scope", None)
+        if scope:
+            suffix = "view" if request.method in permissions.SAFE_METHODS else "manage"
+            required = f"{scope}.{suffix}"
+        else:
+            required = getattr(view, "required_permissions", None)
+    if required is None:
+        return None
+    if isinstance(required, str):
+        return (required,)
+    return tuple(required)
+
+
 class RolePermission(permissions.BasePermission):
-    """Applique les rôles déclarés par chaque endpoint avant validation."""
+    """Vérifie les permissions du rôle effectif dans l'établissement actif.
+
+    Les vues déclarent ``permission_scope`` / ``action_permissions`` /
+    ``required_permissions``. ``allowed_roles`` reste accepté pour les vues
+    qui n'ont pas encore de permission déclarée.
+    """
+
+    message = "Votre rôle ne permet pas cette opération."
 
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
+        if is_platform_admin(request.user):
+            return True
+        required = required_permissions(view, request)
+        if required is not None:
+            granted = request_permissions(request)
+            if not any(code in granted for code in required):
+                raise PermissionDenied(self.message)
+            return True
         allowed_roles = getattr(view, "allowed_roles", None)
         if not allowed_roles:
             return True
         role = effective_role(request.user, resolve_active_school_id(request))
-        if role == "cga_admin":
-            return True
         if role not in allowed_roles:
-            raise PermissionDenied("Votre rôle ne permet pas cette opération.")
+            raise PermissionDenied(self.message)
         return True
 
 
@@ -144,20 +195,35 @@ class RoleAssignmentGuard:
             raise PermissionDenied("L'attribution d'un rôle est réservée à l'administrateur.")
 
 
-class CashierReadOnly(permissions.BasePermission):
-    message = "Cette opération est réservée à la direction et à la comptabilité."
-
-    def has_permission(self, request, view):
-        role = effective_role(request.user, resolve_active_school_id(request))
-        if role != "cashier":
-            return True
-        return request.method in permissions.SAFE_METHODS
+# Résolution de la direction d'un objet lié, pour le périmètre « direction ».
+DIRECTION_FK_PATHS = {
+    "direction": lambda obj: obj.pk,
+    "school_class": lambda obj: obj.direction_id,
+    "cash_box": lambda obj: obj.direction_id,
+    "session": lambda obj: obj.direction_id,
+    "line": lambda obj: obj.session.direction_id,
+}
 
 
 class SchoolScopedViewSetMixin:
-    """Restreint les querysets aux établissements accessibles par l'utilisateur."""
+    """Restreint les querysets aux établissements accessibles par l'utilisateur.
+
+    Périmètres complémentaires :
+
+    * ``direction_lookup`` : chemin vers la direction ; appliqué lorsque
+      l'affiliation de l'utilisateur est limitée à une direction (Directeur).
+      ``direction_nullable`` inclut les objets communes à toutes les directions.
+    * ``school_year_lookup`` / ``school_year_date_field`` : filtrage des listes
+      par l'année scolaire choisie (``?school_year=``, en-tête
+      ``X-School-Year-ID`` ou année active de la session).
+    """
 
     school_lookup = "school"
+    direction_lookup = None
+    direction_nullable = False
+    school_year_lookup = None
+    school_year_date_field = None
+    school_year_explicit_only = False
 
     def get_permissions(self):
         return [*super().get_permissions(), RolePermission()]
@@ -165,14 +231,59 @@ class SchoolScopedViewSetMixin:
     def _accessible_school_ids(self):
         return accessible_school_ids(self.request.user)
 
+    def _scope_direction(self, queryset):
+        if not self.direction_lookup:
+            return queryset
+        direction_id = scoped_direction_id(self.request)
+        if direction_id is None:
+            return queryset
+        condition = Q(**{self.direction_lookup: direction_id})
+        if self.direction_nullable:
+            condition |= Q(**{f"{self.direction_lookup}__isnull": True})
+        return queryset.filter(condition).distinct()
+
+    def selected_school_year(self):
+        if not hasattr(self, "_selected_school_year"):
+            self._selected_school_year = resolve_school_year(
+                self.request, explicit_only=self.school_year_explicit_only
+            )
+        return self._selected_school_year
+
+    def _scope_school_year(self, queryset):
+        if getattr(self, "action", None) != "list":
+            return queryset
+        if not (self.school_year_lookup or self.school_year_date_field):
+            return queryset
+        year = self.selected_school_year()
+        if year is None:
+            return queryset
+        if self.school_year_lookup:
+            return queryset.filter(**{self.school_year_lookup: year}).distinct()
+        return queryset.filter(
+            **{f"{self.school_year_date_field}__range": (year.start_date, year.end_date)}
+        )
+
     def get_queryset(self):
         queryset = super().get_queryset()
         school_ids = self._accessible_school_ids()
-        if school_ids is None:
-            return queryset
-        if not school_ids:
-            return queryset.none()
-        return queryset.filter(**{f"{self.school_lookup}__in": school_ids})
+        if school_ids is not None:
+            if not school_ids:
+                return queryset.none()
+            queryset = queryset.filter(**{f"{self.school_lookup}__in": school_ids})
+        queryset = self._scope_direction(queryset)
+        return self._scope_school_year(queryset)
+
+    def _validate_direction_scope(self, serializer):
+        direction_id = scoped_direction_id(self.request)
+        if direction_id is None:
+            return
+        for field, value in getattr(serializer, "validated_data", {}).items():
+            resolver = DIRECTION_FK_PATHS.get(field)
+            if resolver is None or value is None:
+                continue
+            related = resolver(value)
+            if related is not None and related != direction_id:
+                raise PermissionDenied("Cette opération sort du périmètre de votre direction.")
 
     def _target_school_id(self, serializer, creating):
         model = serializer.Meta.model
@@ -228,6 +339,7 @@ class SchoolScopedViewSetMixin:
                 raise PermissionDenied(
                     f"Le champ {field} appartient à un autre établissement."
                 )
+        self._validate_direction_scope(serializer)
 
     def create(self, request, *args, **kwargs):
         data = request.data
@@ -256,7 +368,7 @@ class SchoolScopedViewSetMixin:
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
-    """Piste d'audit immuable. Lecture seule (contrôle admin/promoteur ajouté avec les permissions)."""
+    """Piste d'audit immuable, en lecture seule."""
 
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer
@@ -264,11 +376,11 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_fields = ["action", "entity", "entity_id", "user"]
     ordering_fields = ["timestamp"]
     ordering = ["-timestamp"]
-    allowed_roles = {"promoter", "director", "accountant"}
+    required_permissions = "audit.view"
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_superuser or getattr(user, "role", None) == "cga_admin":
+        if is_platform_admin(user):
             return self.queryset
         school_ids = accessible_school_ids(user)
         if school_ids is None:
@@ -277,3 +389,78 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_permissions(self):
         return [permissions.IsAuthenticated(), RolePermission()]
+
+
+class ApprovalRequestViewSet(viewsets.ReadOnlyModelViewSet):
+    """Demandes d'approbation : le promoteur les tranche, le demandeur les suit.
+
+    GET /approval-requests/?status=PENDING
+    POST /approval-requests/{id}/approve/ | reject/ | cancel/
+    """
+
+    serializer_class = ApprovalRequestSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filterset_fields = ["status", "action", "entity", "entity_id", "requested_by"]
+    ordering = ["-requested_at"]
+    action_permissions = {"approve": "approvals.decide", "reject": "approvals.decide"}
+
+    def get_permissions(self):
+        return [permissions.IsAuthenticated(), RolePermission()]
+
+    def get_queryset(self):
+        queryset = ApprovalRequest.objects.select_related(
+            "school", "requested_by", "decided_by"
+        )
+        user = self.request.user
+        if is_platform_admin(user):
+            return queryset
+        school_ids = accessible_school_ids(user) or set()
+        queryset = queryset.filter(school_id__in=school_ids)
+        if has_permission(self.request, "approvals.decide"):
+            active = resolve_active_school_id(self.request)
+            return queryset.filter(school_id=active) if active else queryset
+        return queryset.filter(requested_by=user)
+
+    def _decide(self, request, approve):
+        from .approvals import decide
+
+        approval = self.get_object()
+        serializer = ApprovalDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not is_platform_admin(request.user) and effective_role(
+            request.user, approval.school_id
+        ) is None:
+            raise PermissionDenied("Établissement non autorisé.")
+        decide(
+            approval,
+            request.user,
+            approve=approve,
+            note=serializer.validated_data.get("note", ""),
+            ip=request.META.get("REMOTE_ADDR"),
+        )
+        return Response(ApprovalRequestSerializer(approval).data)
+
+    @extend_schema(request=ApprovalDecisionSerializer, responses=ApprovalRequestSerializer)
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        return self._decide(request, approve=True)
+
+    @extend_schema(request=ApprovalDecisionSerializer, responses=ApprovalRequestSerializer)
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        return self._decide(request, approve=False)
+
+    @extend_schema(request=None, responses=ApprovalRequestSerializer)
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        approval = self.get_object()
+        if approval.requested_by_id != request.user.id:
+            raise PermissionDenied("Seul le demandeur peut annuler sa demande.")
+        if approval.status != ApprovalRequest.Status.PENDING:
+            return Response(
+                {"detail": "Cette demande a déjà été traitée."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        approval.status = ApprovalRequest.Status.CANCELLED
+        approval.save(update_fields=["status"])
+        return Response(ApprovalRequestSerializer(approval).data)

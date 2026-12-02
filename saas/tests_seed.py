@@ -12,11 +12,15 @@ from django.db.models import Sum
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
-from academic.models import Assignment, Class, Direction, Staff, Student
+from academic.models import (
+    Assignment, Class, Direction, Staff, Student,
+)
 from attendance.models import AttendanceLine, AttendanceSession
 from fees.models import FeeItem, FeeScale, Installment, StudentDebt
 from payroll.models import Payslip, SalaryContract
-from saas.models import School, SchoolYear, Subscription, User, UserSchoolMembership
+from saas.models import (
+    RoleDefinition, School, SchoolYear, Subscription, User, UserSchoolMembership,
+)
 from treasury.models import (
     Allocation,
     AllocationRule,
@@ -120,15 +124,15 @@ class SeedDemoTests(TestCase):
         self.assertEqual(first["school_years"], 1)
         self.assertEqual(first["directions"], 2)
         self.assertEqual(first["classes"], 3)
-        self.assertEqual(first["staff"], 9)
-        self.assertEqual(first["memberships"], 9)
+        self.assertEqual(first["staff"], 10)
+        self.assertEqual(first["memberships"], 10)
         self.assertEqual(first["students"], 5)
         self.assertEqual(first["assignments"], 5)
         self.assertEqual(first["sessions"], 20)
-        self.assertEqual(first["fee_items"], 3)
-        self.assertEqual(first["fee_scales"], 9)
+        self.assertEqual(first["fee_items"], 4)
+        self.assertEqual(first["fee_scales"], 10)
         self.assertEqual(first["installments"], 27)
-        self.assertEqual(first["debts"], 15)
+        self.assertEqual(first["debts"], 16)
         self.assertEqual(first["subscriptions"], 1)
         self.assertEqual(first["cash_boxes"], 2)
         self.assertEqual(first["cash_closures"], 2)
@@ -141,6 +145,16 @@ class SeedDemoTests(TestCase):
         self.assertEqual(first["salary_contracts"], 3)
         self.assertEqual(first["payslips"], 3)
         self.assertGreater(first["lines"], 0)
+        school = School.objects.get(name="École Démo CGA")
+        self.assertEqual(school.owner.username, "promoteur")
+        directeur = UserSchoolMembership.objects.get(user__username="directeur")
+        self.assertEqual(directeur.direction.code, "PRIMARY")
+        rental = FeeItem.objects.get(label="Location de salle")
+        self.assertEqual([c.name for c in rental.classes.all()], ["3e Commerciale"])
+        self.assertEqual(
+            set(RoleDefinition.objects.filter(is_system=True).values_list("code", flat=True)),
+            {"cga_admin", "promoter", "supervisor", "director", "prefect", "cashier", "accountant"},
+        )
 
     def test_seeded_financial_data_reconciles_and_excludes_other_income(self):
         self._seed()
@@ -212,7 +226,7 @@ class SeedDemoTests(TestCase):
     def test_all_demo_accounts_use_expected_password(self):
         self._seed()
         usernames = (
-            "admin", "promoteur", "directeur", "proviseur", "caissier",
+            "admin", "promoteur", "directeur", "proviseur", "prefet", "caissier",
             "caissier2", "comptable", "enseignant1", "enseignant2",
             "enseignant3", "eleve1", "eleve2", "eleve3", "eleve4", "eleve5",
         )

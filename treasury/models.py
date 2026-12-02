@@ -105,6 +105,7 @@ class Transaction(SchoolScopedModel):
 
     class Status(models.TextChoices):
         PENDING_APPROVAL = "PENDING_APPROVAL", "En attente d'approbation"
+        APPROVED = "APPROVED", "Approuvé — à décaisser"
         POSTED = "POSTED", "Comptabilisé"
         REVERSED = "REVERSED", "Extourné"
         REJECTED = "REJECTED", "Rejeté"
@@ -167,6 +168,12 @@ class Transaction(SchoolScopedModel):
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="approved_transactions"
     )
     posted_at = models.DateTimeField(null=True, blank=True)
+    disbursed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="disbursed_transactions",
+        help_text="Percepteur ayant effectué la sortie d'argent.",
+    )
+    disbursed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ["cash_box", "number"]

@@ -1,5 +1,6 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema
-from rest_framework import permissions, status, viewsets
+from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -23,7 +24,20 @@ from .serializers import (
 class AttendanceSessionViewSet(
     SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet
 ):
-    allowed_roles = {"promoter", "director", "supervisor"}
+    """Séances journalières de présence du personnel, par direction.
+
+    Le proviseur ouvre, pointe et verrouille (``validate``) la séance ;
+    après verrouillage, seules les corrections tracées sont possibles.
+    """
+
+    permission_scope = "attendance"
+    action_permissions = {
+        "validate": "attendance.lock",
+        "unlock": "attendance.lock",
+        "mark_all_present": "attendance.manage",
+    }
+    direction_lookup = "direction"
+    school_year_lookup = "school_year"
     queryset = AttendanceSession.objects.all().select_related(
         "direction", "school_year", "school"
     )
@@ -52,46 +66,70 @@ class AttendanceSessionViewSet(
 
     @action(detail=True, methods=["post"])
     def validate(self, request, pk=None):
-        """POST /attendance/sessions/{id}/validate/"""
+        """POST /attendance/sessions/{id}/validate/ — verrouille la séance du jour (proviseur)."""
         session = self.get_object()
-        session.validate(request.user)
+        try:
+            session.validate(request.user)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=status.HTTP_409_CONFLICT)
+        self._audit("lock", session)
         return Response({"status": session.status})
 
     @action(detail=True, methods=["post"])
     def unlock(self, request, pk=None):
-        """POST /attendance/sessions/{id}/unlock/ (Directeur)."""
+        """POST /attendance/sessions/{id}/unlock/ — déverrouille (proviseur)."""
         session = self.get_object()
-        session.unlock(request.user)
+        try:
+            session.unlock(request.user)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=status.HTTP_409_CONFLICT)
+        self._audit("unlock", session)
         return Response({"status": session.status})
 
 
 class AttendanceLineViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
-    allowed_roles = {"promoter", "director", "supervisor"}
+    """Mises à jour des lignes ; bloquées sur les séances validées (verrouillées)."""
+
+    permission_scope = "attendance"
     school_lookup = "session__school"
-    """Mises à jour groupées des lignes ; bloquées sur les séances validées par le modèle."""
+    direction_lookup = "session__direction"
 
     queryset = AttendanceLine.objects.all().select_related("session", "staff")
     serializer_class = AttendanceLineSerializer
     filterset_fields = ["session", "staff", "status"]
 
     def perform_update(self, serializer):
+        if serializer.instance.session.is_locked:
+            raise serializers.ValidationError(
+                {"detail": "La séance est verrouillée ; enregistrez une correction de présence."}
+            )
         serializer.save()
 
 
 class AttendanceCorrectionViewSet(
     SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet
 ):
-    allowed_roles = {"promoter", "director", "supervisor"}
+    """Corrections tracées des présences (Directeur dans sa direction, Proviseur)."""
+
+    http_method_names = ["get", "post", "head", "options"]
+    permission_scope = "attendance"
+    action_permissions = {"create": "attendance.correct"}
     school_lookup = "line__session__school"
+    direction_lookup = "line__session__direction"
     queryset = AttendanceCorrection.objects.all().select_related("line")
     serializer_class = AttendanceCorrectionSerializer
     filterset_fields = ["line"]
 
     def perform_create(self, serializer):
-        correction = serializer.save(corrected_by=self.request.user)
-        line = correction.line
+        line = serializer.validated_data["line"]
+        correction = serializer.save(
+            corrected_by=self.request.user,
+            created_by=self.request.user,
+            old_status=line.status,
+        )
         line.status = correction.new_status
         line.save(update_fields=["status"])
+        self._audit("create", correction)
 
 
 class AttendanceReportView(APIView):
@@ -104,19 +142,20 @@ class AttendanceReportView(APIView):
         permissions.IsAuthenticated,
         RolePermission,
     ]
-    allowed_roles = {"promoter", "director", "supervisor"}
+    required_permissions = "attendance.view"
 
     def _school_scoped_lines(self, request):
-        lines = AttendanceLine.objects.all()
-        user = request.user
-        if user.is_superuser or getattr(user, "role", None) == "cga_admin":
-            return lines
+        from core.rbac import scoped_direction_id
         from core.views import accessible_school_ids
 
-        school_ids = accessible_school_ids(user)
-        if school_ids is None:
-            return lines
-        return lines.filter(session__school_id__in=school_ids)
+        lines = AttendanceLine.objects.all()
+        school_ids = accessible_school_ids(request.user)
+        if school_ids is not None:
+            lines = lines.filter(session__school_id__in=school_ids)
+        direction_id = scoped_direction_id(request)
+        if direction_id is not None:
+            lines = lines.filter(session__direction_id=direction_id)
+        return lines
 
     @extend_schema(
         operation_id="attendance_report",

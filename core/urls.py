@@ -8,10 +8,11 @@ from .dashboard import (
     SuperAdminSubscriptionsView,
     SuperAdminUsersView,
 )
-from .views import AuditLogViewSet
+from .views import ApprovalRequestViewSet, AuditLogViewSet
 
 router = DefaultRouter()
 router.register("audit", AuditLogViewSet, basename="auditlog")
+router.register("approval-requests", ApprovalRequestViewSet, basename="approvalrequest")
 
 urlpatterns = [
     path(

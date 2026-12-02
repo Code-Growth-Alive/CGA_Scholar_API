@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.conf.urls.static import static
-from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 from drf_spectacular.views import (
@@ -9,9 +8,22 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
+def home(request):
+    """Page d'accueil : nom de l'application, logos et informations de déploiement."""
+    from django.shortcuts import render
+    from django.utils import timezone
+
+    from saas.views import app_info
+
+    return render(
+        request,
+        "home.html",
+        {"app": app_info(request), "year": timezone.localdate().year},
+    )
+
+
 urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("", RedirectView.as_view(url="/api/docs/", permanent=False), name="home"),
+    path("", home, name="home"),
     # API (sans version : /api/...)
     path("api/", include("core.urls")),
     path("api/", include("saas.urls")),

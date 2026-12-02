@@ -7,7 +7,7 @@ from core.models import AuditLog
 from saas.models import School, User
 
 FAST_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
-SEED_PASSWORD = "password@2026"
+SEED_PASSWORD = "123456789"
 
 
 @override_settings(PASSWORD_HASHERS=FAST_HASHERS)
@@ -33,8 +33,8 @@ class SuperAdminDashboardTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         data = resp.data
         self.assertEqual(data["schools"]["total"], 1)
-        self.assertEqual(data["users"]["total"], 15)
-        self.assertEqual(data["academic"]["staff"], 9)
+        self.assertEqual(data["users"]["total"], 16)
+        self.assertEqual(data["academic"]["staff"], 10)
         self.assertEqual(data["academic"]["students"], 5)
         self.assertEqual(data["academic"]["classes"], 3)
         self.assertEqual(data["subscriptions"]["active"], 1)
@@ -58,7 +58,7 @@ class SuperAdminDashboardTests(TestCase):
         self.assertEqual(resp.data["count"], 1)
         row = resp.data["results"][0]
         self.assertEqual(row["name"], "École Démo CGA")
-        self.assertEqual(row["staff"], 9)
+        self.assertEqual(row["staff"], 10)
         self.assertEqual(row["students"], 5)
         self.assertEqual(row["classes"], 3)
         self.assertEqual(row["cash_boxes"], 2)
@@ -67,8 +67,8 @@ class SuperAdminDashboardTests(TestCase):
     def test_users(self):
         resp = self.client.get("/api/dashboard/super-admin/users/")
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(resp.data["total"], 15)
-        self.assertEqual(resp.data["active"], 15)
+        self.assertEqual(resp.data["total"], 16)
+        self.assertEqual(resp.data["active"], 16)
         roles = {row["role"]: row["count"] for row in resp.data["by_role"]}
         self.assertEqual(roles["cga_admin"], 1)
         self.assertEqual(roles["director"], 1)

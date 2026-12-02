@@ -81,10 +81,26 @@ def validate_school_fks(school_id, entity, payload):
             )
 
 
-def apply_change(school_id, user, change):
+# Permission requise pour synchroniser chaque entité.
+ENTITY_PERMISSIONS = {
+    "student": "students.manage",
+    "transaction": "finance.inflow",
+    "attendance.line": "attendance.manage",
+}
+
+
+def apply_change(school_id, user, change, permissions=None):
     entity = change["entity"]
     operation = change["operation"]
     client_uuid = change["client_uuid"]
+
+    needed = ENTITY_PERMISSIONS.get(entity)
+    if permissions is not None and needed and needed not in permissions:
+        return {
+            "status": "REJECTED",
+            "entity_id": None,
+            "detail": {"message": "Votre rôle ne permet pas de synchroniser cette donnée."},
+        }
 
     existing = SyncAppliedUuid.objects.filter(
         school_id=school_id, client_uuid=client_uuid

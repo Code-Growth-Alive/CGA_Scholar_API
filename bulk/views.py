@@ -14,11 +14,12 @@ from .services import commit_import, create_preview, parse_csv, recalculate_summ
 
 
 class BulkPermission(RolePermission):
-    allowed_roles = {"cga_admin", "promoter", "director", "accountant"}
+    pass
 
 
 class BulkAPIView(views.APIView):
     permission_classes = [IsAuthenticated, BulkPermission]
+    required_permissions = "bulk.import"
 
     def _school_id(self, request):
         accessible = accessible_school_ids(request.user)

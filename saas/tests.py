@@ -80,7 +80,9 @@ class SchoolSettingsTests(TestCase):
         school = make_school()
         s = SchoolSettings.objects.create(school=school)
         self.assertEqual(s.overpayment_policy, SchoolSettings.OverpaymentPolicy.REJECT)
-        self.assertEqual(s.outflow_approval_threshold_usd, 0)
+        self.assertEqual(s.outflow_approval_threshold_usd, 500)
+        self.assertTrue(s.sensitive_actions_require_approval)
+        self.assertEqual(s.revenue_split_personnel, 60)
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
@@ -93,6 +95,10 @@ class AuthFlowTests(TestCase):
         self.user = User.objects.create_user(
             "alice", email="alice@example.com", password="secret123",
             role=User.Role.DIRECTOR, is_active=True,
+        )
+        self.admin_user = User.objects.create_user(
+            "gestion", email="gestion@example.com", password="secret123",
+            role=User.Role.CGA_ADMIN, is_active=True,
         )
         self.school = make_school("École Alice")
         UserSchoolMembership.objects.create(
@@ -273,7 +279,18 @@ class AuthFlowTests(TestCase):
         self.assertNotIn("uid", resp.data)
 
     def test_admin_reset_password(self):
-        self._login()
+        denied = self.client.post(
+            "/api/auth/login/", {"username": "alice", "password": "secret123"}, format="json"
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {denied.data['access']}")
+        forbidden = self.client.post(
+            f"/api/users/{self.user.id}/reset-password/", {}, format="json"
+        )
+        self.assertEqual(forbidden.status_code, 403, forbidden.content)
+        login = self.client.post(
+            "/api/auth/login/", {"username": "gestion", "password": "secret123"}, format="json"
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
         resp = self.client.post(
             f"/api/users/{self.user.id}/reset-password/",
             {"new_password": "adminreset123"},
@@ -282,6 +299,7 @@ class AuthFlowTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("adminreset123"))
+        self.assertTrue(self.user.must_change_password)
 
     def test_password_reset_email_goes_only_to_affected_user(self):
         User.objects.create_superuser("root", email="root@example.com", password="x")
@@ -309,18 +327,24 @@ class AuthFlowTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200, resp.content)
         recipients = sorted(address for message in mail.outbox for address in message.to)
-        self.assertEqual(recipients, ["alice@example.com", "root@example.com"])
+        self.assertEqual(
+            recipients, ["alice@example.com", "gestion@example.com", "root@example.com"]
+        )
 
-    def test_notification_recipients_include_owner_directors_and_admins(self):
+    def test_notification_recipients_include_owner_promoters_and_admins(self):
         User.objects.create_superuser("root", email="root@example.com", password="x")
         owner = User.objects.create_user(
-            "owner", email="owner@example.com", password="x", role=User.Role.DIRECTOR
+            "owner", email="owner@example.com", password="x", role=User.Role.PROMOTER
         )
-        director = User.objects.create_user(
-            "otherdir", email="dir@example.com", password="x", role=User.Role.DIRECTOR
+        promoter = User.objects.create_user(
+            "otherprom", email="prom@example.com", password="x", role=User.Role.PROMOTER
         )
         UserSchoolMembership.objects.create(
-            user=director, school=self.school, role=User.Role.DIRECTOR, is_active=True
+            user=promoter, school=self.school, role=User.Role.PROMOTER, is_active=True
+        )
+        # Un directeur d'un autre établissement ne doit pas être notifié.
+        User.objects.create_user(
+            "elsewhere", email="elsewhere@example.com", password="x", role=User.Role.DIRECTOR
         )
         self.school.owner = owner
         self.school.save(update_fields=["owner"])
@@ -330,8 +354,9 @@ class AuthFlowTests(TestCase):
             {
                 "alice@example.com",
                 "owner@example.com",
-                "dir@example.com",
+                "prom@example.com",
                 "root@example.com",
+                "gestion@example.com",
             },
         )
 

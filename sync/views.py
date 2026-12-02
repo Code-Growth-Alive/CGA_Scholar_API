@@ -5,6 +5,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from core.rbac import request_permissions
 from core.views import RolePermission, accessible_school_ids
 
 from .models import SyncBatch, SyncChange, SyncDevice
@@ -17,13 +18,11 @@ from .services import SyncBatchInputSerializer, apply_change
 
 
 class SyncPermission(RolePermission):
-    allowed_roles = {
-        "cga_admin", "promoter", "director", "accountant",
-        "supervisor", "cashier",
-    }
+    pass
 
 
 class SyncAPIView(views.APIView):
+    required_permissions = "sync.use"
     permission_classes = [IsAuthenticated, SyncPermission]
     throttle_scope = "sync"
 
@@ -179,7 +178,9 @@ class UploadView(SyncAPIView):
         )
         counts = {"APPLIED": 0, "CONFLICT": 0, "REJECTED": 0}
         for change in data["changes"]:
-            result = apply_change(school_id, request.user, change)
+            result = apply_change(
+                school_id, request.user, change, permissions=request_permissions(request)
+            )
             counts[result["status"]] += 1
             batch.records.create(
                 client_uuid=change["client_uuid"],

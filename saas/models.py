@@ -1,5 +1,6 @@
 import re
 import uuid
+from decimal import Decimal
 
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
@@ -30,14 +31,47 @@ class Sex(models.TextChoices):
     FEMALE = "female", "Féminin"
 
 
+class BillingCycle(models.TextChoices):
+    MONTHLY = "monthly", "Mensuel"
+    QUARTERLY = "quarterly", "Trimestriel"
+    YEARLY = "yearly", "Annuel"
+
+
+BILLING_CYCLE_MONTHS = {
+    BillingCycle.MONTHLY: 1,
+    BillingCycle.QUARTERLY: 3,
+    BillingCycle.YEARLY: 12,
+}
+
+
 class Plan(models.Model):
     code = models.CharField(max_length=50, unique=True)
     name = models.CharField(max_length=100)
     description = models.TextField(null=True, blank=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    currency = models.CharField(
+        max_length=3, choices=CURRENCY_CHOICES, default=Currency.USD
+    )
+    billing_cycle = models.CharField(
+        max_length=10, choices=BillingCycle.choices, default=BillingCycle.YEARLY
+    )
+    max_students = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Vide = illimité."
+    )
+    max_users = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Vide = illimité."
+    )
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        ordering = ["sort_order", "price", "name"]
         verbose_name = "forfait"
         verbose_name_plural = "forfaits"
+
+    def clean(self):
+        if self.price is not None and self.price < 0:
+            raise ValidationError({"price": "Le prix ne peut pas être négatif."})
 
     def __str__(self):
         return self.name
@@ -47,15 +81,19 @@ class User(AbstractUser):
     email = models.EmailField("email address", max_length=254)
 
     class Role(models.TextChoices):
+        """Rôles système. Des rôles personnalisés peuvent s'y ajouter (RoleDefinition)."""
+
         PROMOTER = "promoter", "Promoteur"
         DIRECTOR = "director", "Directeur"
-        SUPERVISOR = "supervisor", "Superviseur"
-        CASHIER = "cashier", "Caissier"
+        SUPERVISOR = "supervisor", "Proviseur"
+        PREFECT = "prefect", "Préfet"
+        CASHIER = "cashier", "Caissier / Percepteur"
         ACCOUNTANT = "accountant", "Comptable"
-        CGA_ADMIN = "cga_admin", "Administrateur CGA"
+        CGA_ADMIN = "cga_admin", "Administrateur"
 
     role = models.CharField(
-        max_length=30, choices=Role.choices, null=True, blank=True
+        max_length=30, null=True, blank=True,
+        help_text="Code d'un rôle défini dans RoleDefinition.",
     )
     phone = models.CharField(max_length=20, null=True, blank=True)
     sexe = models.CharField(
@@ -68,6 +106,10 @@ class User(AbstractUser):
     is_active = models.BooleanField(default=True)
     failed_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
+    must_change_password = models.BooleanField(
+        default=False,
+        help_text="Vrai lorsque le compte utilise un mot de passe attribué par un administrateur.",
+    )
 
 
     class Meta:
@@ -92,6 +134,11 @@ class User(AbstractUser):
             kwargs["update_fields"] = set(update_fields) | {"email"}
         super().save(*args, **kwargs)
 
+    def get_role_display(self):
+        from core.rbac import role_label
+
+        return role_label(self.role)
+
     @property
     def is_locked(self):
         from django.utils import timezone
@@ -99,6 +146,57 @@ class User(AbstractUser):
         return bool(
             self.locked_until and self.locked_until > timezone.now()
         )
+
+
+class RoleDefinition(TimeStampedModel):
+    """Type d'utilisateur et ses permissions, gérés depuis l'administration."""
+
+    code = models.SlugField(max_length=30)
+    school = models.ForeignKey(
+        "School",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="role_definitions",
+        help_text=(
+            "Vide : définition globale. Renseigné : définition propre à "
+            "l'établissement, qui remplace la globale de même code."
+        ),
+    )
+    name = models.CharField(max_length=100)
+    description = models.TextField(blank=True, default="")
+    permissions = models.JSONField(default=list, blank=True)
+    is_system = models.BooleanField(
+        default=False, help_text="Rôle fourni par l'application (non supprimable)."
+    )
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "type d'utilisateur"
+        verbose_name_plural = "types d'utilisateurs"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "code"], name="uniq_role_code_per_school"
+            ),
+            models.UniqueConstraint(
+                fields=["code"],
+                condition=models.Q(school__isnull=True),
+                name="uniq_global_role_code",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.school})" if self.school_id else self.name
+
+    def clean(self):
+        from core.rbac import PERMISSIONS
+
+        unknown = sorted(set(self.permissions or []) - set(PERMISSIONS))
+        if unknown:
+            raise ValidationError(
+                {"permissions": f"Permissions inconnues : {', '.join(unknown)}."}
+            )
 
 
 class UserSchoolMembership(models.Model):
@@ -118,9 +216,7 @@ class UserSchoolMembership(models.Model):
         "treasury.CashBox", on_delete=models.SET_NULL,
         null=True, blank=True, related_name="user_memberships",
     )
-    role = models.CharField(
-        max_length=30, choices=User.Role.choices, null=True, blank=True
-    )
+    role = models.CharField(max_length=30, null=True, blank=True)
     is_primary = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
 
@@ -135,6 +231,16 @@ class UserSchoolMembership(models.Model):
                 name="one_primary_active_membership_per_user",
             ),
         ]
+
+    def get_role_display(self):
+        from core.rbac import role_label
+
+        return role_label(self.role)
+
+
+# Le propriétaire d'un établissement est son promoteur. Le rôle « directeur »
+# reste accepté pour les établissements configurés avant cette règle.
+OWNER_ROLES = ("promoter", "director")
 
 
 class School(TimeStampedModel):
@@ -164,12 +270,12 @@ class School(TimeStampedModel):
         return self.name
 
     def add_owner(self, owner):
-        if owner and owner.role == User.Role.DIRECTOR:
+        if owner and owner.role in OWNER_ROLES:
             self.owner = owner
             self.save(update_fields=["owner"])
         else:
             raise ValueError(
-                "Propriétaire invalide. Doit être un utilisateur au rôle « directeur »."
+                "Propriétaire invalide. Doit être un utilisateur au rôle « promoteur »."
             )
 
     def remove_owner(self):
@@ -200,6 +306,20 @@ class SchoolYear(SchoolScopedModel):
     def __str__(self):
         return f"{self.name} — {self.school.name}"
 
+    @staticmethod
+    def normalize_name(name):
+        """« 2026–2027 », « 2026 / 2027 » → « 2026-2027 »."""
+        value = re.sub(r"\s*[-–—/]\s*", "-", (name or "").strip())
+        return re.sub(r"\s+", " ", value)
+
+    @staticmethod
+    def default_name(start_date, end_date):
+        if start_date and end_date and start_date.year != end_date.year:
+            return f"{start_date.year}-{end_date.year}"
+        if start_date:
+            return str(start_date.year)
+        return ""
+
     def clean(self):
         if self.start_date and self.end_date and self.end_date <= self.start_date:
             raise ValidationError(
@@ -207,6 +327,9 @@ class SchoolYear(SchoolScopedModel):
             )
 
     def save(self, *args, **kwargs):
+        self.name = self.normalize_name(self.name) or self.default_name(
+            self.start_date, self.end_date
+        )
         if self.is_active:
             SchoolYear.objects.filter(
                 school_id=self.school_id, is_active=True
@@ -235,8 +358,28 @@ class Subscription(TimeStampedModel):
     plan = models.ForeignKey(
         Plan, on_delete=models.CASCADE, related_name="subscriptions"
     )
+    class Status(models.TextChoices):
+        TRIAL = "trial", "Essai"
+        ACTIVE = "active", "Actif"
+        SUSPENDED = "suspended", "Suspendu"
+        CANCELLED = "cancelled", "Résilié"
+
     start_date = models.DateField()
     end_date = models.DateField()
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.ACTIVE
+    )
+    price = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Prix convenu ; vide = prix du forfait.",
+    )
+    currency = models.CharField(
+        max_length=3, choices=CURRENCY_CHOICES, null=True, blank=True
+    )
+    billing_cycle = models.CharField(
+        max_length=10, choices=BillingCycle.choices, null=True, blank=True
+    )
+    notes = models.TextField(blank=True, default="")
     extra_features = models.ManyToManyField(
         "Feature", blank=True, related_name="extra_subscriptions"
     )
@@ -249,12 +392,31 @@ class Subscription(TimeStampedModel):
     def __str__(self):
         return f"{self.school.name} - {self.plan.name}"
 
+    def clean(self):
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError(
+                "La date de fin doit être postérieure à la date de début."
+            )
+
+    def save(self, *args, **kwargs):
+        if self.plan_id:
+            if self.price is None:
+                self.price = self.plan.price
+            if not self.currency:
+                self.currency = self.plan.currency
+            if not self.billing_cycle:
+                self.billing_cycle = self.plan.billing_cycle
+        super().save(*args, **kwargs)
+
     @property
     def is_active(self):
         from django.utils import timezone
 
-        today = timezone.now().date()
-        return self.start_date <= today <= self.end_date
+        today = timezone.localdate()
+        return (
+            self.status in (self.Status.ACTIVE, self.Status.TRIAL)
+            and self.start_date <= today <= self.end_date
+        )
 
 
 class SchoolSettings(SchoolScopedModel):
@@ -264,11 +426,38 @@ class SchoolSettings(SchoolScopedModel):
         REJECT = "reject", "Rejeter le paiement excédentaire"
         ALLOCATE_NEXT = "allocate_next", "Affecter à la rubrique de frais suivante"
 
+    class OutflowApprovalMode(models.TextChoices):
+        ALWAYS = "always", "Toutes les sorties sont validées par le promoteur"
+        THRESHOLD = "threshold", "Seules les sorties au-delà du seuil sont validées"
+
+    outflow_approval_mode = models.CharField(
+        max_length=10,
+        choices=OutflowApprovalMode.choices,
+        default=OutflowApprovalMode.ALWAYS,
+        help_text=(
+            "Validation des sorties par le promoteur avant le décaissement par "
+            "le percepteur : toujours, ou seulement au-delà du seuil."
+        ),
+    )
+
     outflow_approval_threshold_usd = models.DecimalField(
-        max_digits=14, decimal_places=2, default=0
+        max_digits=14, decimal_places=2, default=Decimal("500.00"),
+        help_text=(
+            "Mode « seuil » : sorties USD au-delà de ce montant soumises au "
+            "promoteur (0 = aucune validation)."
+        ),
     )
     outflow_approval_threshold_cdf = models.DecimalField(
-        max_digits=14, decimal_places=2, default=0
+        max_digits=14, decimal_places=2, default=0,
+        help_text="Seuil CDF (0 = seuil USD converti au dernier taux de change).",
+    )
+    sensitive_actions_require_approval = models.BooleanField(
+        default=True,
+        help_text="Modifications/suppressions sensibles et extournes soumises au promoteur.",
+    )
+    revenue_split_personnel = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal("60.00"),
+        help_text="Part des frais scolaires affectée au personnel (le reste au fonctionnement).",
     )
     overpayment_policy = models.CharField(
         max_length=20,
@@ -294,3 +483,13 @@ class SchoolSettings(SchoolScopedModel):
 
     def __str__(self):
         return f"Paramètres — {self.school.name}"
+
+    @property
+    def revenue_split_operations(self):
+        return Decimal("100.00") - (self.revenue_split_personnel or Decimal("0"))
+
+    def clean(self):
+        if not Decimal("0") <= (self.revenue_split_personnel or 0) <= Decimal("100"):
+            raise ValidationError(
+                {"revenue_split_personnel": "Le pourcentage doit être compris entre 0 et 100."}
+            )

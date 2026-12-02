@@ -1,3 +1,6 @@
+import re
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -26,9 +29,34 @@ class Direction(SchoolScopedModel):
         return self.name
 
 
+_LEVEL_SUFFIX = re.compile(
+    r"^\s*(\d+)\s*(?:e|è|ème|eme|ième|ieme|er|ère|ere|re|è?me)?\.?\s*$",
+    re.IGNORECASE,
+)
+
+
+def normalize_level(value):
+    """« 5e », « 5ème », « 5 ème », « 1re », « 1er » → « 5 » / « 1 ».
+
+    Les niveaux non numériques (ex. « Maternelle ») sont conservés tels quels.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    match = _LEVEL_SUFFIX.match(text)
+    if match is None:
+        return text
+    return match.group(1).lstrip("0") or "0"
+
+
 class Class(TimeStampedModel):
     name = models.CharField(max_length=100)
-    level = models.CharField(max_length=50, null=True, blank=True)
+    level = models.CharField(
+        max_length=50, null=True, blank=True,
+        help_text="Niveau affiché en chiffre (« 5 » et non « 5e » / « 5ème »).",
+    )
     option = models.CharField(max_length=100, null=True, blank=True)
     direction = models.ForeignKey(
         Direction, on_delete=models.CASCADE, related_name="classes"
@@ -41,6 +69,18 @@ class Class(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        self.level = normalize_level(self.level)
+        super().save(*args, **kwargs)
+
+    @property
+    def display_name(self):
+        """Libellé court : niveau en chiffre, option et direction (ex. « 5 Commerciale »)."""
+        parts = [self.level or self.name]
+        if self.option:
+            parts.append(self.option)
+        return " ".join(parts)
 
 
 class Staff(User):

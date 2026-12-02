@@ -123,3 +123,54 @@ class SequenceCounter(models.Model):
             counter.last_value += 1
             counter.save(update_fields=["last_value"])
             return f"{scope}-{year}-{counter.last_value:0{padding}d}"
+
+
+class ApprovalRequest(models.Model):
+    """Demande d'approbation d'une opération sensible, tranchée par le promoteur."""
+
+    class Action(models.TextChoices):
+        UPDATE = "update", "Modification"
+        DELETE = "delete", "Suppression"
+        REVERSE = "reverse", "Extourne"
+        DISCOUNT = "discount", "Remise"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "En attente"
+        APPROVED = "APPROVED", "Approuvée"
+        REJECTED = "REJECTED", "Rejetée"
+        FAILED = "FAILED", "Échec de l'exécution"
+        CANCELLED = "CANCELLED", "Annulée"
+
+    school = models.ForeignKey(
+        "saas.School", on_delete=models.CASCADE, related_name="approval_requests"
+    )
+    action = models.CharField(max_length=20, choices=Action.choices)
+    entity = models.CharField(max_length=100, help_text="app_label.Model")
+    entity_id = models.CharField(max_length=50)
+    entity_repr = models.CharField(max_length=255, blank=True, default="")
+    payload = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        related_name="approval_requests",
+    )
+    requested_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="approval_decisions",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=255, blank=True, default="")
+    result = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+        verbose_name = "demande d'approbation"
+        verbose_name_plural = "demandes d'approbation"
+        indexes = [models.Index(fields=["school", "status"])]
+
+    def __str__(self):
+        return f"{self.get_action_display()} {self.entity}#{self.entity_id} ({self.status})"

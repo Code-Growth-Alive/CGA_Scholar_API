@@ -337,3 +337,137 @@ def revenue_allocation_report(school_ids, currency="USD"):
             "allocation_within_collected": allocated_total <= collected_total,
         },
     }
+
+
+OUTFLOW_TYPES = (
+    Transaction.Type.EXPENSE,
+    Transaction.Type.BANK_DEPOSIT,
+    Transaction.Type.SALARY_PAYMENT,
+    Transaction.Type.SALARY_ADVANCE,
+)
+
+
+def flow_permission(tx_type):
+    """Permission requise pour enregistrer ce type d'opération."""
+    return "finance.inflow" if tx_type in Transaction.INFLOW_TYPES else "finance.outflow"
+
+
+def latest_rate(school_id, source, target, on_date=None):
+    from .models import ExchangeRate
+
+    queryset = ExchangeRate.objects.filter(
+        school_id=school_id, source_currency=source, target_currency=target
+    )
+    if on_date is not None:
+        queryset = queryset.filter(date__lte=on_date)
+    return queryset.order_by("-date", "-id").first()
+
+
+def outflow_threshold(school_id, currency, on_date=None):
+    """Seuil d'approbation d'une sortie dans la devise donnée (None = aucun seuil).
+
+    Le seuil CDF vaut le seuil USD converti au dernier taux USD→CDF lorsqu'il
+    n'est pas défini explicitement.
+    """
+    from saas.models import SchoolSettings
+
+    settings_row = SchoolSettings.objects.filter(school_id=school_id).first()
+    usd = settings_row.outflow_approval_threshold_usd if settings_row else Decimal("500.00")
+    cdf = settings_row.outflow_approval_threshold_cdf if settings_row else Decimal("0")
+    if currency == "USD":
+        return usd if usd and usd > 0 else None
+    if cdf and cdf > 0:
+        return cdf
+    if usd and usd > 0:
+        rate = latest_rate(school_id, "USD", "CDF", on_date)
+        if rate is not None:
+            return (usd * rate.rate).quantize(CENTS)
+        inverse = latest_rate(school_id, "CDF", "USD", on_date)
+        if inverse is not None and inverse.rate:
+            return (usd / inverse.rate).quantize(CENTS)
+    return None
+
+
+def requires_outflow_approval(transaction):
+    """Vrai si la sortie doit être validée par le promoteur avant décaissement.
+
+    Mode « toujours » (par défaut) : toute sortie. Mode « seuil » : seulement
+    au-delà du seuil de l'établissement.
+    """
+    from saas.models import SchoolSettings
+
+    if transaction.type in Transaction.INFLOW_TYPES:
+        return False
+    mode = (
+        SchoolSettings.objects.filter(school_id=transaction.school_id)
+        .values_list("outflow_approval_mode", flat=True)
+        .first()
+    ) or SchoolSettings.OutflowApprovalMode.ALWAYS
+    if mode == SchoolSettings.OutflowApprovalMode.ALWAYS:
+        return True
+    threshold = outflow_threshold(transaction.school_id, transaction.currency, transaction.date)
+    return threshold is not None and transaction.amount > threshold
+
+
+def check_cash_available(cash_box, currency, amount, method=Transaction.Method.CASH):
+    """Refuse une sortie en espèces supérieure au solde de la caisse."""
+    from rest_framework.exceptions import ValidationError as DRFValidationError
+
+    if method != Transaction.Method.CASH:
+        return
+    available = cash_box.balance(currency)
+    if amount > available:
+        raise DRFValidationError(
+            {"amount": (
+                f"Solde insuffisant dans la caisse {cash_box.code} : "
+                f"{available} {currency} disponibles pour une sortie de {amount} {currency}."
+            )}
+        )
+
+
+def reverse_transaction(original, reason, actor):
+    """Écriture inverse d'une transaction comptabilisée, avec extourne des affectations."""
+    from django.core.exceptions import ValidationError
+    from django.utils import timezone
+
+    if not reason:
+        raise ValidationError("Un motif est requis.")
+    original.refresh_from_db()
+    if original.status != Transaction.Status.POSTED:
+        raise ValidationError("Seules les transactions comptabilisées peuvent être extournées.")
+    if original.reversal_of_id:
+        raise ValidationError("Une écriture d'extourne ne peut pas être extournée.")
+    counter_type = (
+        Transaction.Type.EXPENSE
+        if original.type in Transaction.INFLOW_TYPES
+        else Transaction.Type.OTHER_INCOME
+    )
+    with db_transaction.atomic():
+        number = Transaction.allocate_number(original.cash_box, counter_type, original.date)
+        reversal = Transaction.objects.create(
+            school=original.school,
+            created_by=actor,
+            cash_box=original.cash_box,
+            type=counter_type,
+            number=number,
+            date=original.date,
+            amount=original.amount,
+            currency=original.currency,
+            method=original.method,
+            reference=original.reference,
+            reason=reason,
+            student=original.student,
+            fee_item=original.fee_item,
+            category=original.category,
+            allocation_bucket=original.allocation_bucket,
+            status=Transaction.Status.POSTED,
+            reversal_of=original,
+            approved_by=actor,
+            posted_at=timezone.now(),
+        )
+        Transaction.objects.filter(pk=original.pk).update(status=Transaction.Status.REVERSED)
+        reverse_allocations(original, reason, actor=actor)
+    _audit(actor, original.school, "reverse", "Transaction", reversal.pk, {
+        "reversal_of": original.pk, "reason": reason,
+    })
+    return reversal

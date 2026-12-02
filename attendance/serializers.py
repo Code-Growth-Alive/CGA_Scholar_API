@@ -41,7 +41,7 @@ class AttendanceCorrectionSerializer(serializers.ModelSerializer):
             "id", "line", "old_status", "new_status", "reason",
             "corrected_by", "corrected_at",
         ]
-        read_only_fields = ["corrected_by", "corrected_at"]
+        read_only_fields = ["old_status", "corrected_by", "corrected_at"]
 
 
 class AttendanceStaffSummarySerializer(serializers.Serializer):

@@ -11,7 +11,19 @@ from rest_framework.test import APIClient
 from academic.models import Class, Direction, Staff, Student, StudentClassHistory
 from core.logging import JsonFormatter
 from fees.models import FeeItem, FeeScale, StudentDebt
-from saas.models import School, SchoolYear, User, UserSchoolMembership
+from core.rbac import ALL_PERMISSIONS
+from saas.models import RoleDefinition, School, SchoolYear, User, UserSchoolMembership
+
+FULL_ACCESS_ROLE = "gestionnaire_test"
+
+
+def full_access_role():
+    """Rôle personnalisé disposant de toutes les permissions (tests de bout en bout)."""
+    RoleDefinition.objects.update_or_create(
+        code=FULL_ACCESS_ROLE,
+        defaults={"name": "Gestionnaire (tests)", "permissions": sorted(ALL_PERMISSIONS)},
+    )
+    return FULL_ACCESS_ROLE
 from treasury.models import CashBox, Transaction
 
 
@@ -47,7 +59,7 @@ class ApiSmokeTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = User.objects.create_user("dir", password="secret123",
-                                             role=User.Role.DIRECTOR)
+                                             role=full_access_role())
         self.school = School.objects.create(name="L'Amitié")
         UserSchoolMembership.objects.create(
             user=self.user, school=self.school, is_primary=True
@@ -90,7 +102,8 @@ class ApiSmokeTests(TestCase):
         resp = self.client.get("/api/me/")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["username"], "dir")
-        self.assertEqual(resp.data["role"], User.Role.DIRECTOR)
+        self.assertEqual(resp.data["role"], FULL_ACCESS_ROLE)
+        self.assertIn("students.manage", resp.data["permissions"])
 
     def test_me_requires_auth(self):
         resp = self.client.get("/api/me/")
@@ -217,6 +230,18 @@ class ApiSmokeTests(TestCase):
         self.assertEqual(resp.data["net"], "500.00")
         resp = self.client.post(f"/api/payslips/{payslip_id}/approve/")
         self.assertEqual(resp.status_code, 200)
+        # caisse vide : le percepteur ne peut pas payer en espèces
+        resp = self.client.post(
+            f"/api/payslips/{payslip_id}/pay/", {"cash_box": box.id}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400, resp.content)
+        funded = self.client.post(
+            "/api/transactions/",
+            {"school": self.school.id, "cash_box": box.id, "type": "OTHER_INCOME",
+             "amount": "600.00", "currency": "USD", "reason": "Dotation"},
+            format="json",
+        )
+        self.assertEqual(funded.status_code, 201, funded.content)
         resp = self.client.post(
             f"/api/payslips/{payslip_id}/pay/", {"cash_box": box.id}, format="json"
         )

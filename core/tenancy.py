@@ -2,8 +2,11 @@ from django.apps import apps
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 ACTIVE_SCHOOL_SESSION_KEY = "cga_active_school_id"
+ACTIVE_SCHOOL_YEAR_SESSION_KEY = "cga_active_school_year_id"
 PLATFORM_ADMIN_ROLE = "cga_admin"
 DIRECTOR_ROLE = "director"
+PROMOTER_ROLE = "promoter"
+OWNER_ROLES = (PROMOTER_ROLE, DIRECTOR_ROLE)
 
 
 def _school_model():
@@ -156,6 +159,73 @@ def is_school_owner(user, school_id):
         return is_platform_admin(user)
     if school_id is None:
         return False
-    if effective_role(user, int(school_id)) != DIRECTOR_ROLE:
+    if effective_role(user, int(school_id)) not in OWNER_ROLES:
         return False
     return _school_model().objects.filter(pk=school_id, owner_id=user.pk).exists()
+
+
+# ---------------------------------------------------------------------------
+# Année scolaire de travail
+# ---------------------------------------------------------------------------
+
+
+def _school_year_model():
+    return apps.get_model("saas", "SchoolYear")
+
+
+def _accessible_years(request):
+    queryset = _school_year_model().objects.all()
+    allowed = accessible_school_ids(request.user)
+    if allowed is not None:
+        queryset = queryset.filter(school_id__in=allowed)
+    school_id = resolve_active_school_id(request)
+    if school_id is not None:
+        queryset = queryset.filter(school_id=school_id)
+    return queryset
+
+
+def _lookup_school_year(request, value):
+    if value in (None, ""):
+        return None
+    queryset = _accessible_years(request)
+    if str(value).lower() == "active":
+        return queryset.filter(is_active=True).order_by("-start_date").first()
+    try:
+        pk = int(value)
+    except (TypeError, ValueError):
+        raise ValidationError({"school_year": "Identifiant d'année scolaire invalide."})
+    year = queryset.filter(pk=pk).first()
+    if year is None:
+        raise PermissionDenied("Année scolaire introuvable ou non autorisée.")
+    return year
+
+
+def resolve_school_year(request, include_session=True, explicit_only=False):
+    """Année scolaire choisie : paramètre ``school_year``, en-tête ``X-School-Year-ID``
+    ou année mémorisée dans la session (``/me/active-school-year/``)."""
+    if hasattr(request, "query_params"):
+        value = request.query_params.get("school_year")
+        if value not in (None, ""):
+            return _lookup_school_year(request, value)
+    if explicit_only:
+        return None
+    header = request.headers.get("X-School-Year-ID")
+    if header not in (None, ""):
+        return _lookup_school_year(request, header)
+    if include_session and hasattr(request, "session"):
+        session_value = request.session.get(ACTIVE_SCHOOL_YEAR_SESSION_KEY)
+        if session_value is not None:
+            year = _accessible_years(request).filter(pk=session_value).first()
+            if year is not None:
+                return year
+    return None
+
+
+def set_active_school_year(request, year):
+    if hasattr(request, "session"):
+        request.session[ACTIVE_SCHOOL_YEAR_SESSION_KEY] = year.pk
+
+
+def clear_active_school_year(request):
+    if hasattr(request, "session"):
+        request.session.pop(ACTIVE_SCHOOL_YEAR_SESSION_KEY, None)

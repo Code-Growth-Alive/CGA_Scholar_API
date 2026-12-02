@@ -3,6 +3,10 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     ActiveSchoolView,
+    ActiveSchoolYearView,
+    AppInfoView,
+    PermissionCatalogView,
+    RoleDefinitionViewSet,
     ChangePasswordView,
     FeatureViewSet,
     ForgotPasswordView,
@@ -23,6 +27,7 @@ from .views import (
     RegisterView,
     ResetPasswordView,
     SchoolMembershipViewSet,
+    SchoolRoleViewSet,
     SchoolSettingsViewSet,
     SchoolViewSet,
     SchoolYearViewSet,
@@ -39,6 +44,7 @@ router.register("schools", SchoolViewSet, basename="school")
 router.register("school-years", SchoolYearViewSet, basename="schoolyear")
 router.register("subscriptions", SubscriptionViewSet, basename="subscription")
 router.register("settings", SchoolSettingsViewSet, basename="schoolsettings")
+router.register("roles", RoleDefinitionViewSet, basename="role")
 
 urlpatterns = [
     path("auth/register/", RegisterView.as_view(), name="register"),
@@ -52,6 +58,13 @@ urlpatterns = [
     path("auth/reset-password/", ResetPasswordView.as_view(), name="reset-password"),
     path("me/", MeView.as_view(), name="me"),
     path("me/active-school/", ActiveSchoolView.as_view(), name="me-active-school"),
+    path(
+        "me/active-school-year/",
+        ActiveSchoolYearView.as_view(),
+        name="me-active-school-year",
+    ),
+    path("permissions/", PermissionCatalogView.as_view(), name="permission-catalog"),
+    path("public/app-info/", AppInfoView.as_view(), name="public-app-info"),
     path("public/plans/", PublicPlanListView.as_view(), name="public-plan-list"),
     path("public/schools/", PublicSchoolListView.as_view(), name="public-school-list"),
     path("platform/overview/", PlatformOverviewView.as_view(), name="platform-overview"),
@@ -89,6 +102,23 @@ urlpatterns = [
             {"get": "retrieve", "patch": "partial_update", "delete": "destroy"}
         ),
         name="school-membership-detail",
+    ),
+    path(
+        "schools/<int:school_pk>/roles/",
+        SchoolRoleViewSet.as_view({"get": "list", "post": "create"}),
+        name="school-role-list",
+    ),
+    path(
+        "schools/<int:school_pk>/roles/<slug:code>/",
+        SchoolRoleViewSet.as_view(
+            {"get": "retrieve", "patch": "partial_update", "delete": "destroy"}
+        ),
+        name="school-role-detail",
+    ),
+    path(
+        "schools/<int:school_pk>/roles/<slug:code>/reset/",
+        SchoolRoleViewSet.as_view({"post": "reset"}),
+        name="school-role-reset",
     ),
     path("", include(router.urls)),
 ]

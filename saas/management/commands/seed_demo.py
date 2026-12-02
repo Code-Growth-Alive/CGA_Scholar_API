@@ -26,7 +26,14 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from academic.models import Assignment, Class, Direction, Staff, Student, StudentClassHistory
+from academic.models import (
+    Assignment,
+    Class,
+    Direction,
+    Staff,
+    Student,
+    StudentClassHistory,
+)
 from attendance.models import AttendanceCorrection, AttendanceLine, AttendanceSession
 from fees.models import FeeItem, FeeScale, Installment, StudentDebt
 from fees.services import generate_debts_for_year
@@ -34,6 +41,7 @@ from payroll.models import Payslip, PayslipLine, SalaryAdvance, SalaryContract
 from saas.models import (
     Feature,
     Plan,
+    RoleDefinition,
     School,
     SchoolSettings,
     SchoolYear,
@@ -69,8 +77,9 @@ STATUS_CYCLE = [
 STAFF_ACCOUNTS = [
     # username, first, last, role, staff_type, direction_code, employee_number
     ("promoteur", "Paul", "Mukendi", User.Role.PROMOTER, Staff.StaffType.ADMIN, None, "E-ADM-001"),
-    ("directeur", "Alice", "Kabila", User.Role.DIRECTOR, Staff.StaffType.ADMIN, None, "E-ADM-002"),
-    ("proviseur", "Joseph", "Kalala", User.Role.SUPERVISOR, Staff.StaffType.ADMIN, "SECONDARY", "E-ADM-003"),
+    ("directeur", "Alice", "Kabila", User.Role.DIRECTOR, Staff.StaffType.ADMIN, "PRIMARY", "E-ADM-002"),
+    ("proviseur", "Joseph", "Kalala", User.Role.SUPERVISOR, Staff.StaffType.ADMIN, None, "E-ADM-003"),
+    ("prefet", "Thérèse", "Mwamba", User.Role.PREFECT, Staff.StaffType.ADMIN, None, "E-ADM-007"),
     ("caissier", "Rose", "Mbala", User.Role.CASHIER, Staff.StaffType.ADMIN, "PRIMARY", "E-ADM-004"),
     ("caissier2", "Pierre", "Ngoy", User.Role.CASHIER, Staff.StaffType.ADMIN, "SECONDARY", "E-ADM-005"),
     ("comptable", "Marie", "Ilunga", User.Role.ACCOUNTANT, Staff.StaffType.ADMIN, None, "E-ADM-006"),
@@ -100,6 +109,8 @@ FEES = [
     ("Frais de fonctionnement", Decimal("25.00"), "USD"),
 ]
 
+# Rubrique limitée à une direction et à une classe précise.
+RESTRICTED_FEE = ("Location de salle", Decimal("20.00"), "USD", "SECONDARY", ["3e Commerciale"])
 
 class Command(BaseCommand):
     help = f"Crée un jeu de données de démonstration complet (mot de passe : {PASSWORD})."
@@ -119,6 +130,7 @@ class Command(BaseCommand):
 
         school = self._school()
         self._validate_demo_accounts(school)
+        self._roles()
         year = self._school_year(school)
         directions = self._directions(school)
         classes = self._classes(directions)
@@ -144,6 +156,10 @@ class Command(BaseCommand):
         self._treasury(school, admin, cash_boxes, students, fee_items)
         self._payroll(school, admin, teachers)
         self._attendance(school, year, directions, staff, admin)
+        promoter = next(s for s in staff if s.username == "promoteur")
+        if school.owner_id != promoter.pk:
+            school.owner = promoter
+            school.save(update_fields=["owner", "updated_at"])
 
         self._report(school, year, staff, students, cash_boxes)
 
@@ -240,6 +256,11 @@ class Command(BaseCommand):
     # Constructeurs
     # ------------------------------------------------------------------
 
+    def _roles(self):
+        from core.rbac import sync_system_roles
+
+        sync_system_roles(RoleDefinition)
+
     def _school(self):
         school, _ = School.objects.get_or_create(
             name=DEMO_SCHOOL,
@@ -294,8 +315,26 @@ class Command(BaseCommand):
                 code=code, defaults={"name": code.title()}
             )
             features.append(feature)
+        Plan.objects.get_or_create(
+            code="ESSENTIEL",
+            defaults={
+                "name": "Forfait Essentiel",
+                "price": Decimal("300.00"),
+                "currency": "USD",
+                "billing_cycle": "yearly",
+                "max_students": 300,
+                "sort_order": 1,
+            },
+        )
         plan, _ = Plan.objects.get_or_create(
-            code="PRO", defaults={"name": "Forfait Pro"}
+            code="PRO",
+            defaults={
+                "name": "Forfait Pro",
+                "price": Decimal("600.00"),
+                "currency": "USD",
+                "billing_cycle": "yearly",
+                "sort_order": 2,
+            },
         )
         plan.features.set(features)
         Subscription.objects.get_or_create(
@@ -421,6 +460,21 @@ class Command(BaseCommand):
                             "amount": (amount / 3).quantize(Decimal("0.01")),
                         },
                     )
+        label, amount, currency, direction_code, class_names = RESTRICTED_FEE
+        rental, _ = FeeItem.objects.get_or_create(
+            school=school,
+            label=label,
+            defaults={"is_active": True, "direction": directions[direction_code]},
+        )
+        rental.classes.set([classes[name] for name in class_names])
+        for name in class_names:
+            FeeScale.objects.get_or_create(
+                fee_item=rental,
+                school_class=classes[name],
+                school_year=year,
+                defaults={"amount": amount, "currency": currency},
+            )
+        result.append(rental)
         return result
 
     def _cash_boxes(self, school, directions, staff):
@@ -667,13 +721,14 @@ class Command(BaseCommand):
             self.stdout.write(f"  - {label}: {value}")
         self.stdout.write("")
         self.stdout.write(f"Comptes (mot de passe: {PASSWORD}) :")
-        self.stdout.write("  admin        -> CGA_ADMIN (superuser)")
-        self.stdout.write("  promoteur    -> PROMOTER")
-        self.stdout.write("  directeur    -> DIRECTOR")
-        self.stdout.write("  proviseur    -> SUPERVISOR")
-        self.stdout.write("  caissier     -> CASHIER (caisse Primaire)")
-        self.stdout.write("  caissier2    -> CASHIER (caisse Secondaire)")
-        self.stdout.write("  comptable    -> ACCOUNTANT")
+        self.stdout.write("  admin        -> Administrateur (cga_admin, superuser)")
+        self.stdout.write("  promoteur    -> Promoteur (propriétaire de l'école)")
+        self.stdout.write("  proviseur    -> Proviseur (supervisor)")
+        self.stdout.write("  directeur    -> Directeur (director, direction Primaire)")
+        self.stdout.write("  prefet       -> Préfet (prefect, sorties)")
+        self.stdout.write("  caissier     -> Caissier / Percepteur (caisse Primaire)")
+        self.stdout.write("  caissier2    -> Caissier / Percepteur (caisse Secondaire)")
+        self.stdout.write("  comptable    -> Comptable (accountant)")
         self.stdout.write("  enseignant1  -> enseignant (Primaire)")
         self.stdout.write("  enseignant2  -> enseignant (toutes directions)")
         self.stdout.write("  enseignant3  -> enseignant (Secondaire)")

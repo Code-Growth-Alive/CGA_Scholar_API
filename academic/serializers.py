@@ -9,6 +9,7 @@ from .models import (
     Staff,
     Student,
     StudentClassHistory,
+    normalize_level,
 )
 from core.validation import validate_school_year_open
 
@@ -25,12 +26,18 @@ class DirectionSerializer(serializers.ModelSerializer):
 
 
 class ClassSerializer(serializers.ModelSerializer):
+    direction_name = serializers.CharField(source="direction.name", read_only=True)
+    display_name = serializers.CharField(read_only=True)
+
     class Meta:
         model = Class
         fields = [
-            "id", "direction", "name", "level", "option",
-            "created_at", "updated_at",
+            "id", "direction", "direction_name", "name", "level", "option",
+            "display_name", "created_at", "updated_at",
         ]
+
+    def validate_level(self, value):
+        return normalize_level(value)
 
 
 class StaffSerializer(serializers.ModelSerializer):
@@ -125,17 +132,37 @@ class StudentSerializer(serializers.ModelSerializer):
 
 
 class StudentClassHistorySerializer(serializers.ModelSerializer):
+    class_name = serializers.CharField(source="school_class.name", read_only=True)
+    class_level = serializers.CharField(source="school_class.level", read_only=True)
+    direction = serializers.IntegerField(source="school_class.direction_id", read_only=True)
+    school_year_name = serializers.CharField(source="school_year.name", read_only=True)
+
     class Meta:
         model = StudentClassHistory
         fields = [
-            "id", "student", "school_class", "school_year",
-            "start_date", "end_date",
+            "id", "student", "school_class", "class_name", "class_level",
+            "direction", "school_year", "school_year_name", "start_date", "end_date",
         ]
 
     def validate(self, attrs):
-        validate_school_year_open(
-            attrs.get("school_year") or getattr(self.instance, "school_year", None)
-        )
+        year = attrs.get("school_year") or getattr(self.instance, "school_year", None)
+        validate_school_year_open(year)
+        student = attrs.get("student") or getattr(self.instance, "student", None)
+        school_class = attrs.get("school_class") or getattr(self.instance, "school_class", None)
+        if year and school_class and school_class.direction.school_id != year.school_id:
+            raise serializers.ValidationError(
+                {"school_class": "Cette classe appartient à un autre établissement."}
+            )
+        if year and student and student.school_id != year.school_id:
+            raise serializers.ValidationError(
+                {"student": "Cet élève appartient à un autre établissement."}
+            )
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and end < start:
+            raise serializers.ValidationError(
+                {"end_date": "La date de fin doit être postérieure à la date de début."}
+            )
         return attrs
 
 
@@ -166,7 +193,7 @@ class CashierClassSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Class
-        fields = ["id", "name", "level", "direction", "direction_name"]
+        fields = ["id", "name", "level", "option", "direction", "direction_name"]
 
 
 class AssignmentSerializer(serializers.ModelSerializer):

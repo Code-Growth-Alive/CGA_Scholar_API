@@ -45,24 +45,46 @@ class ExchangeRateSerializer(serializers.ModelSerializer):
             "id", "school", "date", "source_currency", "target_currency",
             "rate", "set_by",
         ]
+        read_only_fields = ["set_by"]
+
+    def validate(self, attrs):
+        source = attrs.get("source_currency", getattr(self.instance, "source_currency", None))
+        target = attrs.get("target_currency", getattr(self.instance, "target_currency", None))
+        rate = attrs.get("rate", getattr(self.instance, "rate", None))
+        if source and source == target:
+            raise serializers.ValidationError(
+                {"target_currency": "Les devises source et cible doivent être différentes."}
+            )
+        if rate is not None and rate <= 0:
+            raise serializers.ValidationError({"rate": "Le taux doit être positif."})
+        return attrs
 
 
 class TransactionSerializer(serializers.ModelSerializer):
     signed_amount = serializers.DecimalField(
         max_digits=14, decimal_places=2, read_only=True
     )
+    flow = serializers.SerializerMethodField()
+    type_display = serializers.CharField(source="get_type_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
+    def get_flow(self, obj) -> str:
+        return "out" if obj.is_outflow else "in"
 
     class Meta:
         model = Transaction
         fields = [
-            "id", "school", "cash_box", "type", "number", "date", "amount",
-            "signed_amount", "currency", "exchange_rate", "method", "reference",
+            "id", "school", "cash_box", "type", "type_display", "flow", "number",
+            "date", "amount", "signed_amount", "currency", "exchange_rate", "method", "reference",
             "reason", "counterparty", "student", "fee_item", "category",
-            "payroll_ref", "allocation_bucket", "status", "reversal_of", "idempotency_key",
-            "approved_by", "posted_at", "created_at", "updated_at",
+            "payroll_ref", "allocation_bucket", "status", "status_display",
+            "reversal_of", "idempotency_key",
+            "approved_by", "disbursed_by", "disbursed_at", "posted_at",
+            "created_at", "updated_at",
         ]
         read_only_fields = [
-            "number", "status", "approved_by", "reversal_of", "posted_at",
+            "number", "status", "approved_by", "disbursed_by", "disbursed_at",
+            "reversal_of", "posted_at",
         ]
 
 

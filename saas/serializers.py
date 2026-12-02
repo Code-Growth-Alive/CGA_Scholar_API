@@ -13,11 +13,25 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.notifications import send_notification
-from core.tenancy import effective_role, is_platform_admin, resolve_active_school_id
+from core.rbac import (
+    PERMISSIONS,
+    request_permissions,
+    role_label,
+    role_permissions,
+    user_permissions,
+)
+from core.tenancy import (
+    effective_role,
+    is_platform_admin,
+    resolve_active_school_id,
+    resolve_school_year,
+)
 
 from .models import (
+    OWNER_ROLES,
     Feature,
     Plan,
+    RoleDefinition,
     School,
     SchoolSettings,
     SchoolYear,
@@ -37,6 +51,46 @@ def _validate_password(password, user=None):
         validate_password(password, user=user)
     except Exception as exc:
         raise serializers.ValidationError({"password": list(exc.messages)})
+
+
+def _school_id_from(data):
+    """Identifiant d'établissement fourni dans les données brutes (ou None)."""
+    value = data.get("school") if hasattr(data, "get") else None
+    try:
+        return int(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def validate_role_code(value, request=None, school_id=None):
+    """Le rôle doit exister et être actif (globalement ou dans l'établissement visé) ;
+    seul l'administrateur attribue « cga_admin »."""
+    from core.rbac import role_definition
+
+    if value in (None, ""):
+        return None
+    definition = role_definition(value, school_id)
+    if definition is None or not definition.is_active:
+        raise serializers.ValidationError("Type d'utilisateur inconnu ou inactif.")
+    caller_is_admin = bool(request and is_platform_admin(request.user))
+    if value == User.Role.CGA_ADMIN and not caller_is_admin:
+        raise serializers.ValidationError(
+            "Le rôle administrateur plateforme ne peut pas être attribué."
+        )
+    if request is not None and not caller_is_admin:
+        missing = role_permissions(value, school_id) - request_permissions(request)
+        if missing:
+            raise serializers.ValidationError(
+                "Vous ne pouvez pas attribuer un rôle disposant de permissions que vous n'avez pas."
+            )
+    return value
+
+
+def default_password():
+    """Mot de passe initial attribué par l'administrateur (``DEFAULT_USER_PASSWORD``)."""
+    from django.utils.crypto import get_random_string
+
+    return getattr(settings, "DEFAULT_USER_PASSWORD", "") or get_random_string(12)
 
 
 class LoginSerializer(serializers.Serializer):
@@ -104,6 +158,7 @@ class LoginSerializer(serializers.Serializer):
         refresh["role"] = user.role
         refresh["email"] = user.email
         refresh["name"] = user.get_full_name()
+        refresh["must_change_password"] = user.must_change_password
         if user.role != User.Role.CGA_ADMIN and not user.is_superuser:
             from core.models import AuditLog
             AuditLog.objects.create(
@@ -187,7 +242,10 @@ class ChangePasswordSerializer(serializers.Serializer):
         user.set_password(self.validated_data["new_password"])
         user.failed_attempts = 0
         user.locked_until = None
-        user.save(update_fields=["password", "failed_attempts", "locked_until"])
+        user.must_change_password = False
+        user.save(update_fields=[
+            "password", "failed_attempts", "locked_until", "must_change_password",
+        ])
         return user
 
 
@@ -243,7 +301,10 @@ class ResetPasswordSerializer(serializers.Serializer):
         user.set_password(self.validated_data["new_password"])
         user.failed_attempts = 0
         user.locked_until = None
-        user.save(update_fields=["password", "failed_attempts", "locked_until"])
+        user.must_change_password = False
+        user.save(update_fields=[
+            "password", "failed_attempts", "locked_until", "must_change_password",
+        ])
         return user
 
 
@@ -255,13 +316,40 @@ class AdminResetPasswordSerializer(serializers.Serializer):
 
 class UserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False, min_length=8)
+    role_display = serializers.SerializerMethodField()
+    schools = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name", "role",
-            "phone", "sexe", "address", "is_active", "password",
+            "role_display", "phone", "sexe", "address", "is_active",
+            "must_change_password", "last_login", "date_joined", "schools", "password",
         ]
+        read_only_fields = ["must_change_password", "last_login", "date_joined"]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_role_display(self, obj):
+        return role_label(obj.role)
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_schools(self, obj):
+        return [
+            {
+                "school": membership.school_id,
+                "role": membership.role,
+                "direction": membership.direction_id,
+                "cash_box": membership.cash_box_id,
+                "is_primary": membership.is_primary,
+                "is_active": membership.is_active,
+            }
+            for membership in obj.school_memberships.all()
+        ]
+
+    def validate_role(self, value):
+        return validate_role_code(
+            value, self.context.get("request"), _school_id_from(self.initial_data)
+        )
 
     def validate_email(self, value):
         value = value.strip().lower()
@@ -294,6 +382,131 @@ class UserSerializer(serializers.ModelSerializer):
         return instance
 
 
+class UserCreateSerializer(UserSerializer):
+    """Création d'un compte par l'administrateur, avec affiliation optionnelle."""
+
+    school = serializers.PrimaryKeyRelatedField(
+        queryset=School.objects.all(), required=False, write_only=True
+    )
+    direction = serializers.IntegerField(required=False, allow_null=True, write_only=True)
+    cash_box = serializers.IntegerField(required=False, allow_null=True, write_only=True)
+    initial_password = serializers.CharField(read_only=True)
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + [
+            "school", "direction", "cash_box", "initial_password",
+        ]
+
+    def create(self, validated_data):
+        for key in ("school", "direction", "cash_box"):
+            validated_data.pop(key, None)
+        validated_data.pop("created_by", None)
+        password = validated_data.pop("password", None)
+        generated = not password
+        password = password or default_password()
+        user = User(**validated_data)
+        user.set_password(password)
+        user.must_change_password = True
+        user.save()
+        user.initial_password = password if generated else None
+        return user
+
+
+class UserApproveSerializer(serializers.Serializer):
+    """Activation d'un compte inscrit (auto-inscription) par l'administrateur."""
+
+    role = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    school = serializers.PrimaryKeyRelatedField(
+        queryset=School.objects.all(), required=False, allow_null=True
+    )
+    direction = serializers.IntegerField(required=False, allow_null=True)
+    cash_box = serializers.IntegerField(required=False, allow_null=True)
+    reset_password = serializers.BooleanField(
+        default=False,
+        help_text="Attribue le mot de passe par défaut (à changer à la connexion).",
+    )
+
+    def validate_role(self, value):
+        return validate_role_code(
+            value, self.context.get("request"), _school_id_from(self.initial_data)
+        )
+
+
+class RoleDefinitionSerializer(serializers.ModelSerializer):
+    users_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RoleDefinition
+        fields = [
+            "id", "code", "name", "description", "permissions", "is_system",
+            "is_active", "users_count", "created_at", "updated_at",
+        ]
+        read_only_fields = ["is_system", "created_at", "updated_at"]
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_users_count(self, obj):
+        return User.objects.filter(role=obj.code).count()
+
+    def validate_code(self, value):
+        if self.instance is not None and self.instance.is_system and value != self.instance.code:
+            raise serializers.ValidationError("Le code d'un rôle système ne peut pas changer.")
+        duplicates = RoleDefinition.objects.filter(code=value, school__isnull=True)
+        if self.instance is not None:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError("Un type d'utilisateur avec ce code existe déjà.")
+        return value
+
+    def validate_permissions(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Une liste de permissions est attendue.")
+        unknown = sorted(set(value) - set(PERMISSIONS))
+        if unknown:
+            raise serializers.ValidationError(
+                f"Permissions inconnues : {', '.join(unknown)}."
+            )
+        return sorted(set(value))
+
+    def validate(self, attrs):
+        if (
+            self.instance is not None
+            and self.instance.code == User.Role.CGA_ADMIN
+            and attrs.get("is_active") is False
+        ):
+            raise serializers.ValidationError(
+                {"is_active": "Le rôle administrateur ne peut pas être désactivé."}
+            )
+        return attrs
+
+
+class SchoolRoleSerializer(serializers.Serializer):
+    """Rôle tel qu'il s'applique dans un établissement (lecture et modification).
+
+    ``scope`` : ``global`` (définition commune), ``override`` (rôle commun adapté
+    pour cet établissement) ou ``school`` (rôle propre à l'établissement).
+    """
+
+    code = serializers.SlugField(max_length=30)
+    name = serializers.CharField(max_length=100, required=False)
+    description = serializers.CharField(required=False, allow_blank=True)
+    permissions = serializers.ListField(child=serializers.CharField(), required=False)
+    is_active = serializers.BooleanField(required=False)
+    is_system = serializers.BooleanField(read_only=True)
+    scope = serializers.CharField(read_only=True)
+    is_customized = serializers.BooleanField(read_only=True)
+    default_permissions = serializers.ListField(
+        child=serializers.CharField(), read_only=True,
+        help_text="Permissions de la définition globale (vide pour un rôle propre à l'établissement).",
+    )
+    users_count = serializers.IntegerField(read_only=True)
+
+    def validate_permissions(self, value):
+        unknown = sorted(set(value) - set(PERMISSIONS))
+        if unknown:
+            raise serializers.ValidationError(f"Permissions inconnues : {', '.join(unknown)}.")
+        return sorted(set(value))
+
+
 class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField(required=False)
 
@@ -310,17 +523,56 @@ class EffectiveRoleMixin:
 class MeSerializer(EffectiveRoleMixin, serializers.ModelSerializer):
     schools = serializers.SerializerMethodField()
     effective_role = serializers.SerializerMethodField()
+    role_display = serializers.SerializerMethodField()
     active_school = serializers.SerializerMethodField()
+    active_school_year = serializers.SerializerMethodField()
     is_platform_admin = serializers.SerializerMethodField()
+    permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name", "role",
-            "effective_role", "phone", "sexe", "address", "is_active",
-            "is_platform_admin", "active_school", "schools",
+            "role_display", "effective_role", "phone", "sexe", "address", "is_active",
+            "must_change_password", "is_platform_admin", "permissions",
+            "active_school", "active_school_year", "schools",
         ]
-        read_only_fields = ["id", "username", "role", "is_active"]
+        read_only_fields = ["id", "username", "role", "is_active", "must_change_password"]
+
+    def _school_id(self, obj):
+        request = self.context.get("request")
+        school_id = resolve_active_school_id(request) if request is not None else None
+        if school_id is None:
+            school_id = self._primary_school_id(obj)
+        return school_id
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_role_display(self, obj):
+        school_id = self._school_id(obj)
+        return role_label(self._effective_role(obj, school_id), school_id)
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_permissions(self, obj):
+        return sorted(user_permissions(obj, self._school_id(obj)))
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_active_school_year(self, obj):
+        request = self.context.get("request")
+        year = None
+        if request is not None:
+            try:
+                year = resolve_school_year(request)
+            except Exception:
+                year = None
+        if year is None:
+            school_id = self._school_id(obj)
+            if school_id is None:
+                return None
+            year = SchoolYear.objects.filter(school_id=school_id, is_active=True).first()
+            if year is None:
+                return None
+            return {"id": year.id, "name": year.name, "is_active": True, "selected": False}
+        return {"id": year.id, "name": year.name, "is_active": year.is_active, "selected": True}
 
     def _primary_school_id(self, obj):
         primary = obj.school_memberships.filter(
@@ -362,7 +614,7 @@ class MeSerializer(EffectiveRoleMixin, serializers.ModelSerializer):
                 "school": membership.school_id,
                 "school_name": membership.school.name,
                 "role": membership.role,
-                "role_display": membership.get_role_display() if membership.role else None,
+                "role_display": role_label(membership.role, membership.school_id),
                 "effective_role": self._effective_role(obj, membership.school_id),
                 "is_owner": membership.school.owner_id == obj.pk,
                 "direction": membership.direction_id,
@@ -392,7 +644,7 @@ class UserSchoolMembershipSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_role_display(self, obj):
-        return obj.get_role_display() if obj.role else None
+        return role_label(obj.role, obj.school_id)
 
     def _school(self):
         view = self.context.get("view")
@@ -410,10 +662,11 @@ class UserSchoolMembershipSerializer(serializers.ModelSerializer):
         direction = attrs.get("direction", getattr(self.instance, "direction", None))
         cash_box = attrs.get("cash_box", getattr(self.instance, "cash_box", None))
 
-        if role == User.Role.CGA_ADMIN and not caller_is_admin:
-            raise serializers.ValidationError(
-                {"role": "Le rôle administrateur plateforme ne peut pas être attribué."}
-            )
+        if "role" in attrs and attrs["role"]:
+            try:
+                validate_role_code(attrs["role"], request, school.id)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"role": exc.detail})
         if user is not None and is_platform_admin(user) and not caller_is_admin:
             raise serializers.ValidationError(
                 {"user": "Ce compte est administrateur plateforme."}
@@ -500,23 +753,57 @@ class SchoolOwnerUpdateSerializer(serializers.Serializer):
 
 
 class PlanSerializer(serializers.ModelSerializer):
-    features = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    features = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=Feature.objects.all(), required=False
+    )
+    billing_cycle_display = serializers.CharField(
+        source="get_billing_cycle_display", read_only=True
+    )
+    subscriptions_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Plan
-        fields = ["id", "code", "name", "description", "features"]
+        fields = [
+            "id", "code", "name", "description", "price", "currency",
+            "billing_cycle", "billing_cycle_display", "max_students", "max_users",
+            "is_active", "sort_order", "features", "subscriptions_count",
+        ]
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_subscriptions_count(self, obj):
+        return obj.subscriptions.count()
+
+    def validate_price(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Le prix ne peut pas être négatif.")
+        return value
 
 
 class PublicPlanSerializer(serializers.ModelSerializer):
+    billing_cycle_display = serializers.CharField(
+        source="get_billing_cycle_display", read_only=True
+    )
+    features = serializers.SerializerMethodField()
+
     class Meta:
         model = Plan
-        fields = ["id", "code", "name", "description"]
+        fields = [
+            "id", "code", "name", "description", "price", "currency",
+            "billing_cycle", "billing_cycle_display", "max_students", "max_users",
+            "features",
+        ]
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_features(self, obj):
+        return list(obj.features.values_list("name", flat=True))
 
 
 class PublicSchoolSerializer(serializers.ModelSerializer):
     class Meta:
         model = School
-        fields = ["id", "name", "legal_name", "address", "phone", "website", "email"]
+        fields = [
+            "id", "name", "legal_name", "logo", "address", "phone", "website", "email",
+        ]
 
 
 class FeatureSerializer(serializers.ModelSerializer):
@@ -533,8 +820,18 @@ class SchoolSerializer(serializers.ModelSerializer):
         return obj.owner.get_full_name() if obj.owner else None
 
     def validate_owner(self, value):
-        if value is not None and value.role != User.Role.DIRECTOR:
-            raise serializers.ValidationError("Le propriétaire doit être un proviseur.")
+        if value is not None and value.role not in OWNER_ROLES:
+            raise serializers.ValidationError("Le propriétaire doit être un promoteur.")
+        request = self.context.get("request")
+        if (
+            request is not None
+            and not is_platform_admin(request.user)
+            and self.instance is not None
+            and value != self.instance.owner
+        ):
+            raise serializers.ValidationError(
+                "Le propriétaire est désigné par l'administrateur."
+            )
         return value
 
     class Meta:
@@ -547,29 +844,97 @@ class SchoolSerializer(serializers.ModelSerializer):
 
 
 class SchoolYearSerializer(serializers.ModelSerializer):
+    """Année scolaire. Aucune contrainte de mois : une année peut débuter le 1er août.
+
+    ``name`` est facultatif (déduit des dates, ex. « 2026-2027 ») et normalisé
+    (« 2026–2027 » et « 2026/2027 » deviennent « 2026-2027 »).
+    """
+
+    name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+
     class Meta:
         model = SchoolYear
         fields = [
             "id", "school", "name", "start_date", "end_date", "is_active",
             "created_at", "updated_at",
         ]
+        validators = []
+
+    def validate(self, attrs):
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and end <= start:
+            raise serializers.ValidationError(
+                {"end_date": "La date de fin doit être postérieure à la date de début."}
+            )
+        name = attrs.get("name", getattr(self.instance, "name", None))
+        name = SchoolYear.normalize_name(name) or SchoolYear.default_name(start, end)
+        if not name:
+            raise serializers.ValidationError({"name": "Le nom de l'année est requis."})
+        attrs["name"] = name
+        school = attrs.get("school", getattr(self.instance, "school", None))
+        if school is not None:
+            duplicates = SchoolYear.objects.filter(school=school, name=name)
+            if self.instance is not None:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            if duplicates.exists():
+                raise serializers.ValidationError(
+                    {"name": f"L'année scolaire « {name} » existe déjà pour cet établissement."}
+                )
+        return attrs
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
+    plan_name = serializers.CharField(source="plan.name", read_only=True)
+    school_name = serializers.CharField(source="school.name", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    is_active = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = Subscription
         fields = [
-            "id", "school", "plan", "start_date", "end_date",
-            "extra_features", "created_at", "updated_at",
+            "id", "school", "school_name", "plan", "plan_name", "start_date",
+            "end_date", "status", "status_display", "is_active", "price",
+            "currency", "billing_cycle", "notes", "extra_features",
+            "created_at", "updated_at",
         ]
+
+    def validate(self, attrs):
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and end < start:
+            raise serializers.ValidationError(
+                {"end_date": "La date de fin doit être postérieure à la date de début."}
+            )
+        price = attrs.get("price")
+        if price is not None and price < 0:
+            raise serializers.ValidationError({"price": "Le prix ne peut pas être négatif."})
+        return attrs
 
 
 class SchoolSettingsSerializer(serializers.ModelSerializer):
+    revenue_split_operations = serializers.DecimalField(
+        max_digits=5, decimal_places=2, read_only=True
+    )
+
     class Meta:
         model = SchoolSettings
         fields = [
-            "id", "school", "outflow_approval_threshold_usd",
-            "outflow_approval_threshold_cdf", "overpayment_policy",
+            "id", "school", "outflow_approval_mode", "outflow_approval_threshold_usd",
+            "outflow_approval_threshold_cdf", "sensitive_actions_require_approval",
+            "revenue_split_personnel", "revenue_split_operations",
+            "overpayment_policy",
             "paper_size", "paper_width_mm", "paper_height_mm",
             "show_logo_on_documents", "document_header", "document_footer",
         ]
+
+    def validate_revenue_split_personnel(self, value):
+        if value < 0 or value > 100:
+            raise serializers.ValidationError("Le pourcentage doit être compris entre 0 et 100.")
+        return value
+
+    def validate(self, attrs):
+        for field in ("outflow_approval_threshold_usd", "outflow_approval_threshold_cdf"):
+            if attrs.get(field) is not None and attrs[field] < 0:
+                raise serializers.ValidationError({field: "Le seuil ne peut pas être négatif."})
+        return attrs

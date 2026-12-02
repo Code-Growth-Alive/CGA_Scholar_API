@@ -5,6 +5,7 @@ HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 TAG_LABELS = {
     "allocation-rules": "Règles d'affectation",
     "allocations": "Affectations financières",
+    "approval-requests": "Demandes d'approbation",
     "assignments": "Affectations pédagogiques",
     "attachments": "Pièces justificatives",
     "attendance": "Présences",
@@ -28,9 +29,11 @@ TAG_LABELS = {
     "me": "Mon compte",
     "payslip-lines": "Lignes de paie",
     "payslips": "Fiches de paie",
+    "permissions": "Catalogue des permissions",
     "platform": "Administration de la plateforme",
     "plans": "Forfaits",
     "public": "Données publiques",
+    "roles": "Types d'utilisateurs",
     "salary-advances": "Avances sur salaire",
     "salary-contracts": "Contrats de salaire",
     "school-years": "Années scolaires",
@@ -48,6 +51,7 @@ TAG_LABELS = {
 RESOURCE_LABELS = {
     "allocation-rules": "règles d'affectation",
     "allocations": "affectations financières",
+    "approval-requests": "demandes d'approbation",
     "assignments": "affectations pédagogiques",
     "attachments": "pièces justificatives",
     "batches": "lots de synchronisation",
@@ -69,6 +73,7 @@ RESOURCE_LABELS = {
     "payslip-lines": "lignes de paie",
     "payslips": "fiches de paie",
     "plans": "forfaits",
+    "roles": "types d'utilisateurs",
     "salary-advances": "avances sur salaire",
     "salary-contracts": "contrats de salaire",
     "school-years": "années scolaires",
@@ -209,15 +214,19 @@ SPECIAL_OPERATIONS = {
     ),
     ("/api/payslips/{id}/pay/", "post"): (
         "Enregistrer le paiement d'une fiche de paie",
-        "Enregistre le paiement de la fiche de paie ciblée si son état et les autorisations le permettent.",
+        "Le percepteur paie sur sa caisse une fiche de paie validée par le promoteur (permission `finance.disburse`).",
     ),
     ("/api/transactions/{id}/approve/", "post"): (
-        "Approuver une transaction",
-        "Comptabilise une transaction en attente et déclenche son affectation financière lorsqu'une règle s'applique.",
+        "Valider une sortie (promoteur)",
+        "Valide une sortie en attente : elle passe à « Approuvé — à décaisser » et attend la sortie d'argent par le percepteur. Une entrée en attente (synchronisation) est comptabilisée.",
     ),
     ("/api/transactions/{id}/reject/", "post"): (
         "Rejeter une transaction",
-        "Rejette une transaction en attente avec un motif obligatoire.",
+        "Rejette une sortie non encore décaissée (en attente ou validée) avec un motif obligatoire.",
+    ),
+    ("/api/transactions/{id}/disburse/", "post"): (
+        "Décaisser une sortie validée (percepteur)",
+        "Effectue la sortie d'argent d'une dépense validée par le promoteur, sur la caisse du percepteur, dans la limite du solde en espèces. La transaction est alors comptabilisée.",
     ),
     ("/api/transactions/{id}/reverse/", "post"): (
         "Extourner une transaction",
@@ -225,7 +234,107 @@ SPECIAL_OPERATIONS = {
     ),
     ("/api/users/{id}/reset-password/", "post"): (
         "Réinitialiser le mot de passe d'un utilisateur",
-        "Réinitialise le mot de passe d'un utilisateur selon les autorisations d'administration.",
+        "Réinitialise le mot de passe (valeur fournie ou mot de passe par défaut) et impose son changement à la prochaine connexion.",
+    ),
+    ("/api/users/pending/", "get"): (
+        "Lister les inscriptions en attente",
+        "Renvoie les comptes auto-inscrits qui attendent l'activation par un administrateur.",
+    ),
+    ("/api/users/{id}/approve/", "post"): (
+        "Approuver une inscription",
+        "Active un compte auto-inscrit, lui attribue un rôle et l'affecte à un établissement.",
+    ),
+    ("/api/users/{id}/activate/", "post"): (
+        "Activer un compte utilisateur",
+        "Réactive un compte utilisateur désactivé.",
+    ),
+    ("/api/users/{id}/deactivate/", "post"): (
+        "Désactiver un compte utilisateur",
+        "Désactive un compte utilisateur sans le supprimer.",
+    ),
+    ("/api/schools/{school_pk}/roles/", "get"): (
+        "Lister les rôles d'un établissement",
+        "Renvoie les rôles applicables dans l'établissement : définition propre (`override` ou `school`) ou définition globale (`global`).",
+    ),
+    ("/api/schools/{school_pk}/roles/", "post"): (
+        "Créer un rôle propre à l'établissement",
+        "Crée un type d'utilisateur disponible uniquement dans cet établissement (permission `roles.manage`).",
+    ),
+    ("/api/schools/{school_pk}/roles/{code}/", "get"): (
+        "Consulter un rôle dans un établissement",
+        "Renvoie les permissions effectives du rôle dans l'établissement et celles de la définition globale.",
+    ),
+    ("/api/schools/{school_pk}/roles/{code}/", "patch"): (
+        "Adapter un rôle pour un établissement",
+        "Modifie le libellé, les permissions ou l'activation du rôle pour cet établissement seulement (permission `roles.manage`).",
+    ),
+    ("/api/schools/{school_pk}/roles/{code}/", "delete"): (
+        "Supprimer l'adaptation d'un rôle",
+        "Revient à la définition globale, ou supprime un rôle propre à l'établissement non attribué.",
+    ),
+    ("/api/schools/{school_pk}/roles/{code}/reset/", "post"): (
+        "Rétablir la définition globale d'un rôle",
+        "Supprime l'adaptation du rôle pour cet établissement et renvoie la définition globale.",
+    ),
+    ("/api/roles/{code}/reset/", "post"): (
+        "Rétablir les permissions d'un rôle système",
+        "Rétablit les permissions par défaut d'un rôle système.",
+    ),
+    ("/api/permissions/", "get"): (
+        "Consulter le catalogue des permissions",
+        "Renvoie les permissions disponibles, regroupées par domaine, pour configurer les types d'utilisateurs.",
+    ),
+    ("/api/me/active-school-year/", "post"): (
+        "Choisir l'année scolaire active",
+        "Mémorise dans la session l'année scolaire utilisée pour filtrer les listes.",
+    ),
+    ("/api/me/active-school-year/", "delete"): (
+        "Réinitialiser l'année scolaire active",
+        "Efface le choix d'année scolaire de la session.",
+    ),
+    ("/api/public/app-info/", "get"): (
+        "Consulter les informations de l'application",
+        "Renvoie le nom, la version, l'environnement et les logos de l'application déployée.",
+    ),
+    ("/api/schools/{id}/logo/", "post"): (
+        "Téléverser le logo de l'établissement",
+        "Remplace le logo de l'établissement (permission `school.edit`).",
+    ),
+    ("/api/schools/{id}/logo/", "delete"): (
+        "Supprimer le logo de l'établissement",
+        "Retire le logo de l'établissement (permission `school.edit`).",
+    ),
+    ("/api/school-years/{id}/summary/", "get"): (
+        "Consulter le bilan d'une année scolaire",
+        "Renvoie les effectifs, dettes et encaissements de l'année scolaire ciblée.",
+    ),
+    ("/api/students/{id}/record/", "get"): (
+        "Consulter le dossier d'un élève",
+        "Renvoie l'identité, l'historique des classes et, selon les permissions, la situation financière.",
+    ),
+    ("/api/approval-requests/{id}/approve/", "post"): (
+        "Approuver une demande",
+        "Approuve la demande et exécute l'opération demandée (permission `approvals.decide`).",
+    ),
+    ("/api/approval-requests/{id}/reject/", "post"): (
+        "Rejeter une demande",
+        "Rejette la demande sans exécuter l'opération (permission `approvals.decide`).",
+    ),
+    ("/api/approval-requests/{id}/cancel/", "post"): (
+        "Annuler ma demande",
+        "Annule une demande en attente créée par le compte connecté.",
+    ),
+    ("/api/transactions/summary/", "get"): (
+        "Consulter le résumé des entrées et sorties",
+        "Totalise les entrées et les sorties visibles par devise.",
+    ),
+    ("/api/exchange-rates/current/", "get"): (
+        "Consulter le taux de change en vigueur",
+        "Renvoie le taux de change le plus récent de l'établissement.",
+    ),
+    ("/api/fee-items/{id}/configure-scales/", "post"): (
+        "Configurer les barèmes d'une rubrique",
+        "Applique un même montant aux classes visées par la rubrique et génère les dettes des élèves inscrits.",
     ),
 }
 

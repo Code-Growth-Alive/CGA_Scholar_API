@@ -4,7 +4,7 @@ from django.core.mail import send_mail
 from django.db.models import Q
 from django.template.loader import render_to_string
 
-from core.tenancy import DIRECTOR_ROLE, PLATFORM_ADMIN_ROLE
+from core.tenancy import PLATFORM_ADMIN_ROLE, PROMOTER_ROLE
 
 User = get_user_model()
 
@@ -25,6 +25,11 @@ EVENT_SUBJECTS = {
     "transaction_reversed": "Une transaction a été extournée",
     "payslip_approved": "Votre fiche de paie a été approuvée",
     "payslip_paid": "Votre fiche de paie a été payée",
+    "approval_requested": "Une opération attend votre approbation",
+    "approval_decided": "Votre demande d'approbation a été traitée",
+    "account_approved": "Votre compte CGA Scholar a été activé",
+    "disbursement_ready": "Une sortie validée attend le décaissement",
+    "transaction_disbursed": "Une sortie a été décaissée",
 }
 
 
@@ -55,11 +60,16 @@ def notification_recipients(
         selected.extend(
             User.objects.filter(is_active=True)
             .filter(
-                Q(role=DIRECTOR_ROLE)
-                | Q(
+                Q(
                     school_memberships__school=school,
-                    school_memberships__role=DIRECTOR_ROLE,
+                    school_memberships__role=PROMOTER_ROLE,
                     school_memberships__is_active=True,
+                )
+                | Q(
+                    role=PROMOTER_ROLE,
+                    school_memberships__school=school,
+                    school_memberships__is_active=True,
+                    school_memberships__role__isnull=True,
                 )
             )
             .distinct()

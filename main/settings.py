@@ -47,7 +47,6 @@ ALLOWED_HOSTS = [
 # ---------------------------------------------------------------------------
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -110,7 +109,7 @@ SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 60 * 60 * 8
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 CSRF_COOKIE_SAMESITE = "Lax"
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://scholar-cga.netlify.app/")
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
@@ -269,6 +268,27 @@ PASSWORD_RESET_TIMEOUT = int(os.environ.get("PASSWORD_RESET_TIMEOUT", "3600"))
 REGISTRATION_AUTO_ACTIVATE = os.environ.get(
     "REGISTRATION_AUTO_ACTIVATE", "False"
 ).lower() in ("true", "1", "yes")
+# Mot de passe initial des comptes créés ou réinitialisés par l'administrateur.
+# Vide = mot de passe aléatoire de 12 caractères. Dans tous les cas, l'utilisateur
+# doit le changer à la première connexion (must_change_password).
+DEFAULT_USER_PASSWORD = os.environ.get("DEFAULT_USER_PASSWORD", "")
+
+# ---------------------------------------------------------------------------
+# Identité de l'application (page d'accueil et /api/public/app-info/)
+# ---------------------------------------------------------------------------
+
+APP_NAME = os.environ.get("APP_NAME", "CGA Scholar")
+APP_TAGLINE = os.environ.get(
+    "APP_TAGLINE", "Gestion scolaire : élèves, présences, frais et trésorerie"
+)
+APP_ORGANIZATION = os.environ.get("APP_ORGANIZATION", "Code Growth Alive")
+APP_VERSION = os.environ.get("APP_VERSION", "1.1.0")
+APP_ENVIRONMENT = os.environ.get(
+    "APP_ENVIRONMENT", "développement" if DEBUG else "production"
+)
+APP_LOGO_URL = os.environ.get("APP_LOGO_URL", "")
+APP_PARTNER_LOGO_URL = os.environ.get("APP_PARTNER_LOGO_URL", "")
+APP_SUPPORT_EMAIL = os.environ.get("APP_SUPPORT_EMAIL", "")
 # ---------------------------------------------------------------------------
 # E-mail (authentification et notifications)
 # ---------------------------------------------------------------------------

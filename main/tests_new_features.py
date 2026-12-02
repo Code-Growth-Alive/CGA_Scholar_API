@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from academic.models import Class, Direction, Student
 from fees.models import FeeItem
+from main.tests_api import full_access_role
 from saas.models import Plan, School, SchoolYear, User, UserSchoolMembership
 from treasury.models import Allocation, CashBox, Transaction
 from treasury.services import default_school_fee_rule
@@ -19,7 +20,7 @@ class NewFeatureBase(TestCase):
         self.other_school = School.objects.create(name="École Autre")
         default_school_fee_rule(self.school)
         self.director = User.objects.create_user(
-            "dir", password="secret123", role=User.Role.DIRECTOR
+            "dir", password="secret123", role=full_access_role()
         )
         self.cashier = User.objects.create_user(
             "cash", password="secret123", role=User.Role.CASHIER
@@ -314,7 +315,7 @@ class MultiSchoolTests(NewFeatureBase):
         UserSchoolMembership.objects.create(
             user=self.director,
             school=self.other_school,
-            role=User.Role.DIRECTOR,
+            role=self.director.role,
             is_primary=False,
         )
 
