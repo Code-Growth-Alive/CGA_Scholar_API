@@ -21,8 +21,8 @@ def _load_env_file(path):
 
 _load_env_file(BASE_DIR / ".env")
 
-#DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("true", "1", "yes")
-DEBUG = False
+# Désactivé par défaut : seul DJANGO_DEBUG=True dans .env l'active (développement).
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("true", "1", "yes")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
@@ -87,6 +87,10 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# LocalhostAwareSecurityMiddleware hérite de SecurityMiddleware : l'alerte
+# « SecurityMiddleware absent » de « check --deploy » ne s'applique pas.
+SILENCED_SYSTEM_CHECKS = ["security.W001"]
 
 ROOT_URLCONF = "main.urls"
 
@@ -170,12 +174,16 @@ if not DB_IS_SQLITE:
 
     pymysql.install_as_MySQLdb()
 
+DB_NAME = os.environ.get("DB_NAME", "db.sqlite3" if DB_IS_SQLITE else "cgascholar")
+if DB_IS_SQLITE:
+    # Chemin relatif : rapporté au dossier du projet (Passenger, cron et shell
+    # n'ont pas le même répertoire courant).
+    DB_NAME = str((BASE_DIR / DB_NAME).resolve())
+
 DATABASES = {
     "default": {
         "ENGINE": DB_ENGINE,
-        "NAME": os.environ.get(
-            "DB_NAME", str(BASE_DIR / "db.sqlite3") if DB_IS_SQLITE else "cgascholar"
-        ),
+        "NAME": DB_NAME,
         "USER": os.environ.get("DB_USER", ""),
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", ""),
@@ -184,9 +192,34 @@ DATABASES = {
             os.environ.get("DB_CONN_MAX_AGE", "0" if DB_IS_SQLITE else "60")
         ),
         "CONN_HEALTH_CHECKS": True,
-        "OPTIONS": {} if DB_IS_SQLITE else {"charset": "utf8mb4"},
+        "OPTIONS": (
+            {
+                # Passenger lance plusieurs processus : WAL et transactions
+                # IMMEDIATE évitent les erreurs « database is locked ».
+                "timeout": int(os.environ.get("SQLITE_TIMEOUT", "20")),
+                "transaction_mode": "IMMEDIATE",
+                "init_command": (
+                    "PRAGMA journal_mode=WAL;"
+                    "PRAGMA synchronous=NORMAL;"
+                    "PRAGMA foreign_keys=ON;"
+                ),
+            }
+            if DB_IS_SQLITE
+            else {"charset": "utf8mb4"}
+        ),
     }
 }
+
+# Sauvegardes de la base SQLite (commande « backup_db »).
+BACKUP_DIR = Path(
+    os.environ.get(
+        "BACKUP_DIR",
+        Path(DATABASES["default"]["NAME"]).parent / "backups"
+        if DB_IS_SQLITE
+        else BASE_DIR / "backups",
+    )
+)
+BACKUP_KEEP = int(os.environ.get("BACKUP_KEEP", "14"))
 
 # ---------------------------------------------------------------------------
 # Authentification
@@ -224,7 +257,10 @@ STORAGES = {
 }
 
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+# Sans serveur dédié aux fichiers (cPanel/Passenger), Django sert lui-même
+# les fichiers téléversés (logos, pièces justificatives).
+SERVE_MEDIA = os.environ.get("SERVE_MEDIA", "True").lower() in ("true", "1", "yes")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

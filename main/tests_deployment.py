@@ -1,0 +1,63 @@
+"""Éléments de déploiement : sauvegarde SQLite, service des médias."""
+
+import io
+import sqlite3
+import tempfile
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import CommandError, call_command
+from django.test import SimpleTestCase, override_settings
+
+
+class BackupCommandTests(SimpleTestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.source = self.root / "base.sqlite3"
+        with sqlite3.connect(self.source) as conn:
+            conn.execute("CREATE TABLE t (x INTEGER)")
+            conn.execute("INSERT INTO t VALUES (42)")
+        conn.close()
+        self.databases_setting = {
+            "default": {**settings.DATABASES["default"], "NAME": str(self.source)}
+        }
+
+    def run_backup(self, **options):
+        out = io.StringIO()
+        with override_settings(DATABASES=self.databases_setting, BACKUP_DIR=self.root / "bk"):
+            call_command("backup_db", stdout=out, **options)
+        return out.getvalue()
+
+    def test_backup_copies_data_and_rotates(self):
+        for label in ("a", "b", "c"):
+            self.run_backup(label=label, keep=2)
+        backups = sorted((self.root / "bk").glob("base-*.sqlite3"))
+        self.assertEqual(len(backups), 2)
+        with sqlite3.connect(backups[-1]) as conn:
+            self.assertEqual(conn.execute("SELECT x FROM t").fetchone()[0], 42)
+        conn.close()
+
+    def test_backup_refuses_non_sqlite(self):
+        mysql = {"default": {**settings.DATABASES["default"], "ENGINE": "django.db.backends.mysql"}}
+        with override_settings(DATABASES=mysql):
+            with self.assertRaises(CommandError):
+                call_command("backup_db", stdout=io.StringIO())
+
+
+class MediaServingTests(SimpleTestCase):
+    def test_uploaded_files_are_served_without_debug(self):
+        with tempfile.TemporaryDirectory() as media:
+            (Path(media) / "logos").mkdir()
+            (Path(media) / "logos" / "ecole.txt").write_text("logo")
+            with override_settings(MEDIA_ROOT=media):
+                resp = self.client.get(
+                    "/media/logos/ecole.txt", HTTP_HOST="localhost", secure=True
+                )
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(b"".join(resp.streaming_content), b"logo")
+                missing = self.client.get(
+                    "/media/../settings.py", HTTP_HOST="localhost", secure=True
+                )
+                self.assertIn(missing.status_code, (400, 404))

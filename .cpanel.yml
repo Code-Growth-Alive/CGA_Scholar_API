@@ -1,0 +1,7 @@
+---
+# Utilisé par « Git Version Control » de cPanel (bouton « Deploy HEAD Commit »).
+# Suppose que le dépôt cloné est aussi la racine de l'application Python
+# (« Setup Python App »). Voir docs/DEPLOIEMENT_CPANEL.md.
+deployment:
+  tasks:
+    - /bin/bash scripts/deploy.sh

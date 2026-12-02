@@ -17,7 +17,7 @@ La plupart des routes nécessitent une authentification JWT. Consultez le [guide
 
 ## Installation locale
 
-Prérequis : Python 3, `pip` et un environnement virtuel. SQLite est utilisé par défaut ; une configuration MySQL est également disponible.
+Prérequis : Python 3.10 ou plus récent, `pip` et un environnement virtuel. SQLite est utilisé par défaut (version de test) ; une configuration MySQL est également disponible.
 
 ```bash
 git clone https://github.com/DestinBir/CGA_Scholar.git
@@ -44,21 +44,24 @@ python manage.py runserver
 
 L'API locale est accessible sur <http://localhost:8000/api/> et Swagger sur <http://localhost:8000/api/docs/>.
 
-## Fichiers statiques au déploiement
+## Déploiement (cPanel)
 
-Après installation des dépendances et à chaque déploiement, exécutez depuis la
-racine du projet, avec l'environnement virtuel de l'application :
+Le guide [Déploiement sur cPanel](docs/DEPLOIEMENT_CPANEL.md) couvre
+l'application Python (Passenger), le fichier `.env`, l'emplacement de la base
+SQLite hors du dépôt, les sauvegardes et le dépannage. Sur le serveur, après
+chaque `git pull` :
 
 ```bash
-python manage.py collectstatic --noinput
+bash scripts/deploy.sh
 ```
 
-Cette commande remplit `staticfiles/` et son manifeste, utilisés par WhiteNoise
-pour l'API navigable, Swagger et la page d'accueil. Redémarrez ensuite l'application
-Passenger selon la procédure de votre hébergeur. Un répertoire absent ou un
-manifeste incomplet peut provoquer une erreur 500 « Missing staticfiles manifest
-entry ». Le `Procfile` exécute cette commande pendant la phase de release,
-mais un déploiement Passenger autonome doit l'exécuter séparément.
+Le script sauvegarde la base, installe les dépendances, applique les
+migrations, synchronise les rôles, collecte les fichiers statiques et
+redémarre l'application. Sauvegarde manuelle : `python manage.py backup_db`.
+
+La base SQLite (`*.sqlite3`) n'est plus versionnée : placez-la hors du dépôt
+avec `DB_NAME` dans `.env`. Sur un serveur existant, copiez d'abord
+`db.sqlite3` hors du dépôt avant tout `git pull` (voir la section 0 du guide).
 
 ## Données de démonstration
 
@@ -125,6 +128,7 @@ Vérifiez la configuration de la base de test avant d'exécuter les tests, notam
 
 - [Index de la documentation API](docs/API_DOCUMENTATION_INDEX.md)
 - [Démarrage rapide](docs/API_QUICK_START.md)
+- [Déploiement sur cPanel](docs/DEPLOIEMENT_CPANEL.md)
 - [Guide API](docs/API_DOCUMENTATION.md)
 - [Rôles, permissions et approbations](docs/ROLES_AND_PERMISSIONS.md)
 - [Catalogue des opérations OpenAPI](docs/API_ENDPOINTS.md)

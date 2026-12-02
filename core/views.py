@@ -411,6 +411,8 @@ class ApprovalRequestViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = ApprovalRequest.objects.select_related(
             "school", "requested_by", "decided_by"
         )
+        if getattr(self, "swagger_fake_view", False):  # génération du schéma OpenAPI
+            return queryset.none()
         user = self.request.user
         if is_platform_admin(user):
             return queryset
