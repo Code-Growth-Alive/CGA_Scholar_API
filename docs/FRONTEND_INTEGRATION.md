@@ -18,8 +18,9 @@ Swagger, schéma et ReDoc de production :
 - Swagger UI : <https://api.codegrowthalive.com/api/docs/>
 - Schéma OpenAPI : <https://api.codegrowthalive.com/api/schema/>
 - ReDoc : <https://api.codegrowthalive.com/api/redoc/>
-- Administration Django (réservée au personnel autorisé) :
-  <https://api.codegrowthalive.com/admin/>
+- Pas d'administration Django : l'administration (comptes, rôles,
+  établissements, forfaits) passe par l'API (`/api/users/`, `/api/roles/`,
+  `/api/platform/...`).
 
 En local, lancer le serveur Django, par exemple avec
 `python manage.py runserver`.

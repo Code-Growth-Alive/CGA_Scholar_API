@@ -13,12 +13,15 @@ L'API déployée est hébergée sur `api.codegrowthalive.com`. Son préfixe est
 
 | Ressource | Production | Développement local |
 |---|---|---|
-| Racine du serveur | `https://api.codegrowthalive.com/` (redirige vers Swagger UI) | `http://localhost:8000/` |
+| Racine du serveur | `https://api.codegrowthalive.com/` (page d'accueil : logos, version, liens) | `http://localhost:8000/` |
 | API | `https://api.codegrowthalive.com/api/` | `http://localhost:8000/api/` |
 | Schéma OpenAPI JSON | `https://api.codegrowthalive.com/api/schema/` | `http://localhost:8000/api/schema/` |
 | Swagger UI | `https://api.codegrowthalive.com/api/docs/` | `http://localhost:8000/api/docs/` |
 | ReDoc | `https://api.codegrowthalive.com/api/redoc/` | `http://localhost:8000/api/redoc/` |
-| Administration Django | `https://api.codegrowthalive.com/admin/` (accès staff) | `http://localhost:8000/admin/` |
+
+Il n'y a pas d'interface d'administration Django : toute l'administration
+(comptes, rôles et permissions, établissements, forfaits, abonnements) se fait
+par l'API, avec un compte administrateur de plateforme (`cga_admin`).
 
 Définir l'origine API dans le client plutôt que de concaténer manuellement
 l'hôte à chaque route :
@@ -125,9 +128,10 @@ méthodes permises.
 
 | Domaine | Préfixes et routes principales |
 |---|---|
-| Profil et authentification | `/auth/*`, `/me/`, `/me/active-school/` |
+| Profil et authentification | `/auth/*`, `/me/`, `/me/active-school/`, `/me/active-school-year/` |
+| Comptes, rôles et approbations | `/users/`, `/roles/`, `/schools/{id}/roles/`, `/permissions/`, `/approval-requests/` |
 | Établissements et SaaS | `/schools/`, `/schools/{id}/memberships/`, `/school-years/`, `/settings/`, `/subscriptions/`, `/plans/`, `/features/` |
-| Données publiques | `/public/plans/`, `/public/schools/` |
+| Données publiques | `/public/app-info/`, `/public/plans/`, `/public/schools/` |
 | Administration plateforme | `/platform/overview/`, `/platform/owners/`, `/platform/users/`, `/platform/plans/`, `/platform/schools/{id}/activate/`, `deactivate/`, `owner/`, `promoter/` |
 | Scolaire | `/directions/`, `/classes/`, `/students/`, `/staff/`, `/student-class-histories/`, `/assignments/` |
 | Recherche caissier | `/cashier/students/`, `/cashier/classes/` |
@@ -145,32 +149,98 @@ Actions notables :
 - Présences : `POST /attendance/sessions/{id}/mark-all-present/`,
   `/validate/` et `/unlock/`.
 - Années scolaires : `POST /school-years/{id}/activate/`,
-  `/copy-fee-scales/` et `/generate-debts/`.
-- Dettes : `POST /debts/{id}/discount/`.
-- Transactions : `POST /transactions/{id}/approve/`, `/reject/` et `/reverse/`.
-- Paie : `POST /payslips/{id}/approve/` et `/pay/`.
+  `/copy-fee-scales/` et `/generate-debts/` ; `GET /school-years/{id}/summary/`.
+- Établissements : `PATCH /schools/{id}/` (informations), `POST`/`DELETE
+  /schools/{id}/logo/` (logo) ; `POST /schools/{id}/setup/` accepte une liste
+  `directors` facultative et signale les directions sans directeur
+  (`pending_directors`).
+- Paramètres : `GET /settings/current/`.
+- Comptes : `GET /users/pending/` ; `POST /users/{id}/approve/`,
+  `/activate/`, `/deactivate/` et `/reset-password/`.
+- Rôles : `POST /roles/{code}/reset/` (définition globale) ;
+  `GET`/`POST /schools/{id}/roles/`, `PATCH`/`DELETE
+  /schools/{id}/roles/{code}/` et `POST /schools/{id}/roles/{code}/reset/`
+  (rôles et permissions propres à un établissement).
+- Approbations : `POST /approval-requests/{id}/approve/`, `/reject/` et
+  `/cancel/`.
+- Élèves : `GET /students/{id}/record/` (historique des classes, situation
+  financière) ; `GET /students/?school_class=<id>`. Les cours, notes et
+  horaires sont reportés à la prochaine version.
+- Rubriques de frais : `POST /fee-items/{id}/configure-scales/` ;
+  `GET /fee-items/?school_class=<id>`.
+- Dettes : `POST /debts/{id}/discount/` ; `GET /debts/?outstanding=true`.
+- Transactions : `POST /transactions/{id}/approve/`, `/reject/`, `/disburse/`
+  et `/reverse/` ; `GET /transactions/?status=APPROVED` (sorties à décaisser) ;
+  `GET /transactions/summary/` ; `GET /transactions/?flow=in|out`.
+- Taux de change : `GET /exchange-rates/current/`.
+- Abonnements : `POST /subscriptions/{id}/renew/`.
+- Paie : `POST /payslips/{id}/approve/` (promoteur) et `/pay/` (percepteur,
+  `finance.disburse`, sur sa caisse).
 - Caisses : `GET /cash-boxes/{id}/journal/`.
+
+### Année scolaire sélectionnée
+
+Les listes liées à une année (barèmes, dettes, inscriptions, transactions,
+présences) sont filtrées par l'année choisie, dans cet
+ordre de priorité :
+
+1. paramètre `?school_year=<id>` (ou `?school_year=active`) ;
+2. en-tête `X-School-Year-ID` ;
+3. choix mémorisé en session par `POST /me/active-school-year/`
+   (`{"school_year": <id>}`) ; `DELETE` l'efface.
+
+Sans sélection, toutes les années sont renvoyées. Changer d'année ne modifie
+aucune donnée : la caisse et les dossiers des élèves sont conservés. La liste
+des élèves n'est filtrée que par le paramètre explicite `?school_year=`.
+
+Le nom d'une année est facultatif à la création : il est déduit des dates
+(`2026-2027`). Les variantes `2026/2027` ou `2026 – 2027` sont normalisées.
+
+Le niveau d'une classe est enregistré sans suffixe : `5e`, `5ème` ou `5`
+deviennent `5`.
 
 ## Permissions et périmètre
 
 Toutes les autorisations sont vérifiées côté serveur ; masquer un bouton dans
 le client ne remplace jamais ces contrôles.
 
-| Opération | Rôles principaux autorisés |
-|---|---|
-| Consultation et gestion des élèves, classes, personnel et présences | `promoter`, `director`, `supervisor` |
-| Recherche limitée d'élèves et classes par le caissier | `cashier`, lecture seule |
-| Configuration des frais et gestion des dettes | `promoter`, `director`, `accountant` ; le caissier est autorisé sur certaines opérations de dette |
-| Paiement scolaire via caisse | `cashier`, `accountant`, `director`, `promoter` |
-| Gestion comptable et rapports financiers | `accountant`, `director`, `promoter` |
-| Paie | `accountant`, `director`, `promoter` |
-| Synchronisation | `cashier`, `accountant`, `director`, `supervisor`, `promoter`, `cga_admin` |
-| Import CSV | `accountant`, `director`, `promoter`, `cga_admin` |
-| Administration de plateforme | Administrateur de plateforme (`cga_admin` ou superutilisateur) |
+L'accès repose sur des **permissions** attachées à chaque type d'utilisateur
+(`promoter`, `supervisor`, `director`, `prefect`, `cashier`, `accountant`,
+`cga_admin` et les rôles personnalisés). `GET /me/` renvoie la liste
+`permissions` du compte dans l'établissement actif : le frontend s'en sert
+pour afficher ou masquer les commandes.
 
-Le rôle effectif est évalué dans le contexte de l'établissement actif. Les
-droits précis peuvent varier selon la méthode HTTP et l'action ; vérifier
-Swagger et le comportement de la route avant d'afficher une commande.
+En résumé :
+
+| Opération | Permission | Rôles par défaut |
+|---|---|---|
+| Créer, modifier, désactiver des comptes | `users.manage` | Administrateur |
+| Consulter les comptes | `users.view` | Promoteur, Proviseur |
+| Informations et logo de l'établissement | `school.edit` | Promoteur |
+| Paramètres généraux | `settings.manage` | Promoteur |
+| Gestion des élèves et inscriptions | `students.manage`, `enrollments.manage` | Proviseur |
+| Verrouillage des séances de présence | `attendance.lock` | Proviseur |
+| Corrections de présence | `attendance.correct` | Proviseur, Directeur |
+| Entrées (paiements des élèves, recettes) | `finance.inflow` | Caissier, Comptable |
+| Demandes de sortie (dépenses) | `finance.outflow` | Préfet |
+| Sortie d'argent des dépenses validées | `finance.disburse` | Caissier / Percepteur |
+| Approbation des opérations sensibles | `approvals.decide` | Promoteur |
+
+Chaque établissement peut adapter les permissions d'un rôle ou créer ses
+propres rôles (`/schools/{id}/roles/`) ; l'adaptation ne s'applique qu'à ses
+membres.
+
+Tout membre du personnel lit les données de référence de son établissement
+(sections, années scolaires, classes, taux de change, catégories de dépenses,
+rubriques et barèmes de frais), quel que soit son rôle.
+
+Le Directeur ne voit que sa direction et le Caissier que sa caisse. Le
+détail complet (catalogue, matrice par rôle, périmètres, circuit
+d'approbation) se trouve dans [Rôles et permissions](ROLES_AND_PERMISSIONS.md).
+
+Une route refusée renvoie `403`. Une opération sensible effectuée sans
+`approvals.decide` renvoie `202` avec une demande d'approbation au lieu
+d'être exécutée.
 
 ## Paiements et intégrité financière
 
@@ -178,8 +248,30 @@ Swagger et le comportement de la route avant d'afficher une commande.
 
 `POST /api/transactions/` crée une transaction comptabilisée. Pour un paiement
 de frais, le serveur attribue le numéro et l'affectation de recette selon la
-règle active. Le caissier ne peut créer que des paiements de type
-`STUDENT_PAYMENT`.
+règle active.
+
+Les opérations se répartissent en deux flux :
+
+- **Entrées** (`STUDENT_PAYMENT`, `OTHER_INCOME`) : permission
+  `finance.inflow` (Caissier, Comptable). Le caissier n'opère que sur sa
+  caisse.
+- **Sorties** (`EXPENSE`, `SALARY_ADVANCE`, `SALARY_PAYMENT`,
+  `BANK_DEPOSIT`), en trois étapes :
+  1. le Préfet (`finance.outflow`) enregistre la demande →
+     `PENDING_APPROVAL` ;
+  2. le Promoteur la valide (`POST /transactions/{id}/approve/`) →
+     `APPROVED`, ou la rejette (`/reject/`) ;
+  3. le Percepteur de la caisse effectue la sortie d'argent
+     (`POST /transactions/{id}/disburse/`, `finance.disburse`) → `POSTED`.
+     Une sortie en espèces ne peut pas dépasser le solde de la caisse.
+
+  Seule l'étape 3 modifie le solde. En mode `threshold` (paramètre
+  `outflow_approval_mode`), une sortie sous le seuil (500 USD par défaut)
+  passe directement en `APPROVED`. Détails : [Rôles et
+  permissions](ROLES_AND_PERMISSIONS.md).
+
+Les transactions ne se modifient ni ne se suppriment (`PUT`, `PATCH` et
+`DELETE` renvoient `405`) : on les extourne.
 
 Les identifiants ci-dessous sont illustratifs : utilisez ceux renvoyés par les
 routes de l'établissement auquel le compte connecté a accès.
@@ -205,7 +297,8 @@ La clé d'idempotence peut aussi être envoyée comme `idempotency_key` dans le
 corps. Elle est unique par établissement lorsqu'elle est non nulle. Un retry
 renvoie la transaction déjà créée avec le statut HTTP `201`; il ne crée pas une
 seconde écriture. Les extournes exigent un motif et créent une écriture liée à
-l'originale ; elles ne suppriment pas l'historique.
+l'originale ; elles ne suppriment pas l'historique. Sans `approvals.decide`,
+une extourne crée une demande d'approbation (`202`).
 
 ## Synchronisation hors ligne
 

@@ -54,7 +54,7 @@ python manage.py collectstatic --noinput
 ```
 
 Cette commande remplit `staticfiles/` et son manifeste, utilisés par WhiteNoise
-pour l'API navigable et l'administration. Redémarrez ensuite l'application
+pour l'API navigable, Swagger et la page d'accueil. Redémarrez ensuite l'application
 Passenger selon la procédure de votre hébergeur. Un répertoire absent ou un
 manifeste incomplet peut provoquer une erreur 500 « Missing staticfiles manifest
 entry ». Le `Procfile` exécute cette commande pendant la phase de release,
@@ -82,14 +82,32 @@ curl -X POST http://localhost:8000/api/auth/login/ \
 
 La réponse contient notamment `access` et `refresh`. Envoyez le jeton d'accès dans l'en-tête `Authorization: Bearer <access>` pour les routes protégées. En production, utilisez uniquement des comptes réels autorisés.
 
+## Rôles et permissions
+
+L'accès repose sur des types d'utilisateurs (Promoteur, Proviseur, Directeur,
+Préfet, Caissier / Percepteur, Comptable, Administrateur et rôles
+personnalisés) porteurs de permissions. Ces permissions peuvent être
+adaptées pour un seul établissement (`/api/schools/{id}/roles/`). Après une
+mise à jour :
+
+```bash
+python manage.py migrate
+python manage.py sync_roles          # crée les rôles système manquants
+# python manage.py sync_roles --reset  # rétablit leurs permissions par défaut
+```
+
+Voir [Rôles et permissions](docs/ROLES_AND_PERMISSIONS.md) pour la matrice des
+droits, le circuit d'approbation du promoteur et les points à clarifier avec le
+client.
+
 ## Tests
 
 ```bash
 # Tests des données de démonstration
 python manage.py test saas.tests_seed
 
-# Suite complète
-python manage.py test
+# Suite complète (exécution en série ; désactiver la redirection HTTPS en local)
+SECURE_SSL_REDIRECT=False SESSION_COOKIE_SECURE=False python manage.py test
 ```
 
 Vérifiez la configuration de la base de test avant d'exécuter les tests, notamment si vous utilisez MySQL.
@@ -108,6 +126,7 @@ Vérifiez la configuration de la base de test avant d'exécuter les tests, notam
 - [Index de la documentation API](docs/API_DOCUMENTATION_INDEX.md)
 - [Démarrage rapide](docs/API_QUICK_START.md)
 - [Guide API](docs/API_DOCUMENTATION.md)
+- [Rôles, permissions et approbations](docs/ROLES_AND_PERMISSIONS.md)
 - [Catalogue des opérations OpenAPI](docs/API_ENDPOINTS.md)
 - [URLs par module](docs/API_URLS_BY_MODULE.md) et [catalogue des URLs](docs/API_URLS_COMPLETE.md)
 - [Détails et exemples de réponses](docs/API_ENDPOINTS_DETAILS.md)

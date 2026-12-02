@@ -44,13 +44,14 @@ Les e-mails `@cgascholar.local` sont fictifs et ne reçoivent pas de courriels.
 
 | Utilisateur | Rôle | Type | Direction | Usage |
 |---|---|---|---|---|
-| `admin` | CGA_ADMIN | superuser | — | Administration Django / plateforme |
-| `promoteur` | PROMOTER | ADMIN | toutes | Promoteur |
-| `directeur` | DIRECTOR | ADMIN | toutes | Directeur |
-| `proviseur` | SUPERVISOR | ADMIN | Secondaire | Ouvre/valide les présences |
-| `caissier` | CASHIER | ADMIN | Primaire | Caisse Primaire |
-| `caissier2` | CASHIER | ADMIN | Secondaire | Caisse Secondaire |
-| `comptable` | ACCOUNTANT | ADMIN | toutes | Comptabilité |
+| `admin` | CGA_ADMIN | superuser | — | Administrateur de la plateforme (via l'API) |
+| `promoteur` | PROMOTER | ADMIN | toutes | Promoteur, propriétaire de l'école ; approuve les opérations sensibles |
+| `directeur` | DIRECTOR | ADMIN | Primaire | Lecture seule sur sa direction, corrections de présence |
+| `proviseur` | SUPERVISOR | ADMIN | toutes | Présences du personnel, verrouillage des séances, gestion pédagogique |
+| `prefet` | PREFECT | ADMIN | toutes | Demandes de sortie (dépenses) |
+| `caissier` | CASHIER | ADMIN | Primaire | Entrées et sorties d'argent validées sur la caisse Primaire |
+| `caissier2` | CASHIER | ADMIN | Secondaire | Entrées et sorties d'argent validées sur la caisse Secondaire |
+| `comptable` | ACCOUNTANT | ADMIN | toutes | Comptabilité, entrées et rapports |
 | `enseignant1` | — | TEACHER | Primaire | Enseignant |
 | `enseignant2` | — | TEACHER | toutes | Enseignant |
 | `enseignant3` | — | TEACHER | Secondaire | Enseignant |
@@ -62,6 +63,23 @@ Les e-mails `@cgascholar.local` sont fictifs et ne reçoivent pas de courriels.
 
 Les e-mails suivent le modèle `<utilisateur>@cgascholar.local` (sauf `admin@cgascholar.local`).
 
+Scénarios à vérifier par profil (détail dans [Rôles et permissions](ROLES_AND_PERMISSIONS.md)) :
+
+- `caissier` encaisse un paiement d'élève sur la caisse Primaire ; créer
+  une dépense lui est refusé (`403`).
+- `prefet` saisit une dépense sur la caisse Primaire : elle reste en
+  `PENDING_APPROVAL` ; `promoteur` la valide (`APPROVED`) ; `caissier` la
+  décaisse avec `POST /api/transactions/{id}/disburse/` (`POSTED`), et le
+  solde de la caisse diminue.
+- `proviseur` supprime un élève, ou `comptable` extourne une transaction :
+  la réponse est `202` et `promoteur` retrouve la demande dans
+  `GET /api/approval-requests/`.
+- `directeur` ne voit que la direction Primaire et ne peut rien modifier,
+  hormis les corrections de présence.
+- `proviseur` valide (verrouille) une séance de présence journalière.
+- `promoteur` modifie les informations et le logo de l'école et les
+  paramètres généraux.
+
 ## 3. Contenu créé
 
 | Donnée | Volume | Détails |
@@ -70,14 +88,16 @@ Les e-mails suivent le modèle `<utilisateur>@cgascholar.local` (sauf `admin@cga
 | Année scolaire | 1 | 2026-2027, active |
 | Directions | 2 | Primaire, Secondaire |
 | Classes | 3 | 1re Primaire, 6e Secondaire, 3e Commerciale |
-| Personnel | 9 | 6 administratifs + 3 enseignants |
-| Memberships | 9 | Un par membre du personnel ; les caissiers sont liés à leur caisse et direction |
+| Personnel | 10 | 7 administratifs + 3 enseignants |
+| Memberships | 10 | Un par membre du personnel ; les caissiers sont liés à leur caisse et direction, le directeur à la direction Primaire |
 | Élèves | 5 | Répartis dans les 3 classes |
 | Affectations | 5 | Enseignants ↔ classes/matières |
-| Rubriques de frais | 3 | Scolarité, inscription, fonctionnement |
-| Barèmes | 9 | 3 rubriques × 3 classes (USD) |
+| Rubriques de frais | 4 | Scolarité, inscription, fonctionnement, location de salle (limitée à la 3e Commerciale, direction Secondaire) |
+| Barèmes | 10 | 3 rubriques × 3 classes + 1 barème location de salle (USD) |
 | Échéances | 27 | 3 échéances par barème |
-| Dettes élèves | 15 | Générées depuis les barèmes |
+| Dettes élèves | 16 | Générées depuis les barèmes |
+| Rôles système | 7 | Synchronisés depuis `core/rbac.py` |
+| Forfaits | 2 | ESSENTIEL (300 USD) et PRO (600 USD) |
 | Caisses | 2 | Primaire (`P`), Secondaire (`S`) |
 | Transactions | 4 | 2 paiements élèves, 1 recette, 1 dépense |
 | Règles d'affectation | 1 | Frais scolaires : 60 % personnel, 40 % fonctionnement |

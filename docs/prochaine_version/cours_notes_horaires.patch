@@ -1,0 +1,778 @@
+Cours, notes et horaires — reportés à la prochaine version (décembre 2026).
+
+Pour les rétablir, depuis la racine du projet :
+    git apply docs/prochaine_version/cours_notes_horaires.patch
+    python manage.py makemigrations academic
+    python manage.py migrate
+    python manage.py sync_roles --reset   # permissions courses.*, grades.*, schedules.*
+
+Le correctif a été produit contre la version qui supprime ces modules ; il
+peut nécessiter des ajustements si le code a évolué entre-temps.
+
+--- a/academic/models.py
++++ b/academic/models.py
+@@ -196,3 +196,126 @@
+ 
+     def __str__(self):
+         return f"{self.staff} → {self.school_class} ({self.subject or '—'})"
++
++
++class Course(TimeStampedModel):
++    """Cours (matière) enseigné dans une classe pour une année scolaire."""
++
++    school_class = models.ForeignKey(
++        Class, on_delete=models.CASCADE, related_name="courses"
++    )
++    school_year = models.ForeignKey(
++        SchoolYear, on_delete=models.CASCADE, related_name="courses"
++    )
++    name = models.CharField(max_length=100)
++    code = models.CharField(max_length=20, blank=True, default="")
++    max_points = models.DecimalField(
++        max_digits=6, decimal_places=2, default=20,
++        help_text="Maximum de points par période (les examens comptent le double).",
++    )
++    weekly_hours = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
++    teacher = models.ForeignKey(
++        Staff, on_delete=models.SET_NULL, null=True, blank=True, related_name="courses"
++    )
++    is_active = models.BooleanField(default=True)
++
++    class Meta:
++        ordering = ["school_class__name", "name"]
++        unique_together = ["school_class", "school_year", "name"]
++        verbose_name = "cours"
++        verbose_name_plural = "cours"
++
++    def __str__(self):
++        return f"{self.name} — {self.school_class}"
++
++    def clean(self):
++        if self.max_points is not None and self.max_points <= 0:
++            raise ValidationError({"max_points": "Le maximum doit être positif."})
++        if (
++            self.school_class_id
++            and self.school_year_id
++            and self.school_class.direction.school_id != self.school_year.school_id
++        ):
++            raise ValidationError("La classe et l'année appartiennent à des établissements différents.")
++
++
++class Grade(TimeStampedModel):
++    """Note d'un élève pour un cours et une période d'évaluation."""
++
++    class Period(models.TextChoices):
++        P1 = "P1", "1re période"
++        P2 = "P2", "2e période"
++        EX1 = "EX1", "Examen du 1er semestre"
++        P3 = "P3", "3e période"
++        P4 = "P4", "4e période"
++        EX2 = "EX2", "Examen du 2e semestre"
++
++    EXAM_PERIODS = (Period.EX1, Period.EX2)
++
++    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="grades")
++    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="grades")
++    period = models.CharField(max_length=3, choices=Period.choices)
++    score = models.DecimalField(max_digits=6, decimal_places=2)
++    max_score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
++    comment = models.CharField(max_length=255, blank=True, default="")
++
++    class Meta:
++        ordering = ["course__name", "period"]
++        unique_together = ["student", "course", "period"]
++        verbose_name = "note"
++        verbose_name_plural = "notes"
++
++    def __str__(self):
++        return f"{self.student} — {self.course.name} {self.period}: {self.score}/{self.max_score}"
++
++    def save(self, *args, **kwargs):
++        if self.max_score is None and self.course_id:
++            factor = 2 if self.period in self.EXAM_PERIODS else 1
++            self.max_score = self.course.max_points * factor
++        super().save(*args, **kwargs)
++
++    @property
++    def percentage(self):
++        if not self.max_score:
++            return None
++        return round(float(self.score) / float(self.max_score) * 100, 2)
++
++
++class ScheduleSlot(TimeStampedModel):
++    """Créneau de l'horaire hebdomadaire d'une classe."""
++
++    class Day(models.IntegerChoices):
++        MONDAY = 1, "Lundi"
++        TUESDAY = 2, "Mardi"
++        WEDNESDAY = 3, "Mercredi"
++        THURSDAY = 4, "Jeudi"
++        FRIDAY = 5, "Vendredi"
++        SATURDAY = 6, "Samedi"
++
++    school_class = models.ForeignKey(
++        Class, on_delete=models.CASCADE, related_name="schedule_slots"
++    )
++    school_year = models.ForeignKey(
++        SchoolYear, on_delete=models.CASCADE, related_name="schedule_slots"
++    )
++    course = models.ForeignKey(
++        Course, on_delete=models.CASCADE, null=True, blank=True, related_name="schedule_slots"
++    )
++    teacher = models.ForeignKey(
++        Staff, on_delete=models.SET_NULL, null=True, blank=True, related_name="schedule_slots"
++    )
++    day_of_week = models.PositiveSmallIntegerField(choices=Day.choices)
++    start_time = models.TimeField()
++    end_time = models.TimeField()
++    room = models.CharField(max_length=50, blank=True, default="")
++    label = models.CharField(
++        max_length=100, blank=True, default="", help_text="Ex. « Récréation » si pas de cours."
++    )
++
++    class Meta:
++        ordering = ["school_class", "day_of_week", "start_time"]
++        verbose_name = "créneau horaire"
++        verbose_name_plural = "créneaux horaires"
++
++    def __str__(self):
++        return f"{self.school_class} — {self.get_day_of_week_display()} {self.start_time:%H:%M}"
+--- a/academic/serializers.py
++++ b/academic/serializers.py
+@@ -5,7 +5,10 @@
+ from .models import (
+     Assignment,
+     Class,
++    Course,
+     Direction,
++    Grade,
++    ScheduleSlot,
+     Staff,
+     Student,
+     StudentClassHistory,
+@@ -203,3 +206,134 @@
+             "id", "staff", "school_class", "subject", "school_year",
+             "created_at", "updated_at",
+         ]
++
++
++class CourseSerializer(serializers.ModelSerializer):
++    class_name = serializers.CharField(source="school_class.name", read_only=True)
++    teacher_name = serializers.SerializerMethodField()
++
++    class Meta:
++        model = Course
++        fields = [
++            "id", "school_class", "class_name", "school_year", "name", "code",
++            "max_points", "weekly_hours", "teacher", "teacher_name", "is_active",
++            "created_at", "updated_at",
++        ]
++
++    @extend_schema_field(serializers.CharField(allow_null=True))
++    def get_teacher_name(self, obj):
++        return (obj.teacher.get_full_name() or obj.teacher.username) if obj.teacher else None
++
++    def validate(self, attrs):
++        school_class = attrs.get("school_class") or getattr(self.instance, "school_class", None)
++        year = attrs.get("school_year") or getattr(self.instance, "school_year", None)
++        teacher = attrs.get("teacher", getattr(self.instance, "teacher", None))
++        max_points = attrs.get("max_points")
++        if max_points is not None and max_points <= 0:
++            raise serializers.ValidationError({"max_points": "Le maximum doit être positif."})
++        if school_class and year and school_class.direction.school_id != year.school_id:
++            raise serializers.ValidationError(
++                {"school_year": "La classe et l'année appartiennent à des établissements différents."}
++            )
++        if teacher and school_class and teacher.school_id != school_class.direction.school_id:
++            raise serializers.ValidationError(
++                {"teacher": "Cet enseignant appartient à un autre établissement."}
++            )
++        return attrs
++
++
++class GradeSerializer(serializers.ModelSerializer):
++    course_name = serializers.CharField(source="course.name", read_only=True)
++    student_name = serializers.SerializerMethodField()
++    percentage = serializers.FloatField(read_only=True)
++
++    class Meta:
++        model = Grade
++        fields = [
++            "id", "student", "student_name", "course", "course_name", "period",
++            "score", "max_score", "percentage", "comment", "created_at", "updated_at",
++        ]
++
++    @extend_schema_field(serializers.CharField())
++    def get_student_name(self, obj):
++        return obj.student.get_full_name() or obj.student.username
++
++    def validate(self, attrs):
++        student = attrs.get("student") or getattr(self.instance, "student", None)
++        course = attrs.get("course") or getattr(self.instance, "course", None)
++        period = attrs.get("period") or getattr(self.instance, "period", None)
++        score = attrs.get("score", getattr(self.instance, "score", None))
++        max_score = attrs.get("max_score", getattr(self.instance, "max_score", None))
++        if course is not None:
++            validate_school_year_open(course.school_year)
++            if max_score is None:
++                factor = 2 if period in Grade.EXAM_PERIODS else 1
++                max_score = course.max_points * factor
++        if score is not None and score < 0:
++            raise serializers.ValidationError({"score": "La note ne peut pas être négative."})
++        if score is not None and max_score is not None and score > max_score:
++            raise serializers.ValidationError(
++                {"score": f"La note dépasse le maximum ({max_score})."}
++            )
++        if student and course:
++            enrolled = StudentClassHistory.objects.filter(
++                student=student,
++                school_class_id=course.school_class_id,
++                school_year_id=course.school_year_id,
++            ).exists()
++            if not enrolled:
++                raise serializers.ValidationError(
++                    {"student": "L'élève n'est pas inscrit dans la classe de ce cours pour cette année."}
++                )
++        return attrs
++
++
++class ScheduleSlotSerializer(serializers.ModelSerializer):
++    day_display = serializers.CharField(source="get_day_of_week_display", read_only=True)
++    course_name = serializers.CharField(source="course.name", read_only=True, default=None)
++    class_name = serializers.CharField(source="school_class.name", read_only=True)
++
++    class Meta:
++        model = ScheduleSlot
++        fields = [
++            "id", "school_class", "class_name", "school_year", "course", "course_name",
++            "teacher", "day_of_week", "day_display", "start_time", "end_time",
++            "room", "label", "created_at", "updated_at",
++        ]
++
++    def validate(self, attrs):
++        def current(field):
++            return attrs.get(field, getattr(self.instance, field, None))
++
++        school_class = current("school_class")
++        year = current("school_year")
++        course = current("course")
++        teacher = current("teacher")
++        day = current("day_of_week")
++        start = current("start_time")
++        end = current("end_time")
++        if start and end and end <= start:
++            raise serializers.ValidationError(
++                {"end_time": "L'heure de fin doit être postérieure à l'heure de début."}
++            )
++        if course is not None:
++            if school_class and course.school_class_id != school_class.pk:
++                raise serializers.ValidationError(
++                    {"course": "Ce cours n'appartient pas à cette classe."}
++                )
++            if teacher is None and course.teacher_id:
++                attrs["teacher"] = teacher = course.teacher
++        overlapping = ScheduleSlot.objects.filter(
++            school_year=year, day_of_week=day, start_time__lt=end, end_time__gt=start
++        )
++        if self.instance is not None:
++            overlapping = overlapping.exclude(pk=self.instance.pk)
++        if overlapping.filter(school_class=school_class).exists():
++            raise serializers.ValidationError(
++                "Ce créneau chevauche un autre créneau de la même classe."
++            )
++        if teacher is not None and overlapping.filter(teacher=teacher).exists():
++            raise serializers.ValidationError(
++                {"teacher": "Cet enseignant a déjà un cours sur ce créneau."}
++            )
++        return attrs
+--- a/academic/views.py
++++ b/academic/views.py
+@@ -15,7 +15,10 @@
+ from .models import (
+     Assignment,
+     Class,
++    Course,
+     Direction,
++    Grade,
++    ScheduleSlot,
+     Staff,
+     Student,
+     StudentClassHistory,
+@@ -25,7 +28,10 @@
+     CashierClassSerializer,
+     CashierStudentSerializer,
+     ClassSerializer,
++    CourseSerializer,
+     DirectionSerializer,
++    GradeSerializer,
++    ScheduleSlotSerializer,
+     StaffSerializer,
+     StudentClassHistorySerializer,
+     StudentSerializer,
+@@ -109,8 +115,8 @@
+     def record(self, request, pk=None):
+         """GET /students/{id}/record/ — dossier complet de l'élève.
+ 
+-        Identité, historique des classes (années antérieures comprises) et
+-        situation financière. Les notes viendront dans une prochaine version.
++        Identité, historique des classes (années antérieures comprises), notes
++        par année et période avec moyennes, et situation financière.
+         """
+         student = self.get_object()
+         history = (
+@@ -119,6 +125,48 @@
+             .order_by("-school_year__start_date", "-start_date")
+         )
+         year_filter = self.request.query_params.get("school_year")
++        grades = Grade.objects.filter(student=student).select_related(
++            "course__school_year", "course__school_class"
++        )
++        if year_filter and year_filter.isdigit():
++            grades = grades.filter(course__school_year_id=int(year_filter))
++
++        grades_by_year = defaultdict(lambda: {"periods": defaultdict(list)})
++        for grade in grades.order_by("course__name", "period"):
++            year = grade.course.school_year
++            bucket = grades_by_year[year.pk]
++            bucket["school_year"] = {"id": year.pk, "name": year.name}
++            bucket["periods"][grade.period].append(grade)
++
++        grade_rows = []
++        for year_id, bucket in grades_by_year.items():
++            periods = []
++            obtained_total = Decimal("0")
++            max_total = Decimal("0")
++            for period, items in sorted(bucket["periods"].items()):
++                obtained = sum((item.score for item in items), Decimal("0"))
++                maximum = sum((item.max_score or 0 for item in items), Decimal("0"))
++                obtained_total += obtained
++                max_total += maximum
++                periods.append(
++                    {
++                        "period": period,
++                        "period_display": Grade.Period(period).label,
++                        "obtained": str(obtained),
++                        "maximum": str(maximum),
++                        "percentage": round(float(obtained / maximum * 100), 2) if maximum else None,
++                        "grades": GradeSerializer(items, many=True).data,
++                    }
++                )
++            grade_rows.append(
++                {
++                    "school_year": bucket["school_year"],
++                    "periods": periods,
++                    "percentage": round(float(obtained_total / max_total * 100), 2)
++                    if max_total
++                    else None,
++                }
++            )
+ 
+         finance = None
+         if has_permission(request, "debts.view"):
+@@ -163,6 +211,7 @@
+                 "student": StudentSerializer(student, context={"request": request}).data,
+                 "current_class": StudentClassHistorySerializer(current).data if current else None,
+                 "class_history": StudentClassHistorySerializer(history, many=True).data,
++                "grades": grade_rows,
+                 "finance": finance,
+             }
+         )
+@@ -225,3 +274,40 @@
+     )
+     serializer_class = AssignmentSerializer
+     filterset_fields = ["staff", "school_class", "school_year", "subject"]
++
++
++class CourseViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
++    """Cours par classe et année scolaire."""
++
++    permission_scope = "courses"
++    school_lookup = "school_year__school"
++    direction_lookup = "school_class__direction"
++    school_year_lookup = "school_year"
++    queryset = Course.objects.all().select_related("school_class", "school_year", "teacher")
++    serializer_class = CourseSerializer
++    filterset_fields = ["school_class", "school_year", "teacher", "is_active"]
++    search_fields = ["name", "code"]
++
++
++class GradeViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
++    """Notes des élèves (cotes) par cours et par période."""
++
++    permission_scope = "grades"
++    school_lookup = "course__school_year__school"
++    direction_lookup = "course__school_class__direction"
++    school_year_lookup = "course__school_year"
++    queryset = Grade.objects.all().select_related("student", "course")
++    serializer_class = GradeSerializer
++    filterset_fields = ["student", "course", "period", "course__school_class"]
++
++
++class ScheduleSlotViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
++    """Horaire hebdomadaire des classes."""
++
++    permission_scope = "schedules"
++    school_lookup = "school_year__school"
++    direction_lookup = "school_class__direction"
++    school_year_lookup = "school_year"
++    queryset = ScheduleSlot.objects.all().select_related("school_class", "course", "teacher")
++    serializer_class = ScheduleSlotSerializer
++    filterset_fields = ["school_class", "school_year", "teacher", "day_of_week"]
+--- a/academic/urls.py
++++ b/academic/urls.py
+@@ -6,7 +6,10 @@
+     CashierClassViewSet,
+     CashierStudentViewSet,
+     ClassViewSet,
++    CourseViewSet,
+     DirectionViewSet,
++    GradeViewSet,
++    ScheduleSlotViewSet,
+     StaffViewSet,
+     StudentClassHistoryViewSet,
+     StudentViewSet,
+@@ -22,6 +25,9 @@
+     basename="studentclasshistory",
+ )
+ router.register("assignments", AssignmentViewSet, basename="assignment")
++router.register("courses", CourseViewSet, basename="course")
++router.register("grades", GradeViewSet, basename="grade")
++router.register("schedules", ScheduleSlotViewSet, basename="scheduleslot")
+ router.register(
+     "cashier/students", CashierStudentViewSet, basename="cashierstudent"
+ )
+--- a/core/rbac.py
++++ b/core/rbac.py
+@@ -51,6 +51,12 @@
+         "staff.manage": "Gérer le personnel",
+         "assignments.view": "Consulter les affectations des enseignants",
+         "assignments.manage": "Gérer les affectations des enseignants",
++        "courses.view": "Consulter les cours",
++        "courses.manage": "Gérer les cours",
++        "grades.view": "Consulter les notes",
++        "grades.manage": "Encoder et modifier les notes",
++        "schedules.view": "Consulter les horaires",
++        "schedules.manage": "Gérer les horaires",
+     },
+     "Présences du personnel": {
+         "attendance.view": "Consulter les présences et la ponctualité du personnel",
+@@ -106,6 +112,7 @@
+ _ACADEMIC_VIEW = {
+     "school.view", "school_years.view", "directions.view", "classes.view",
+     "students.view", "enrollments.view", "staff.view", "assignments.view",
++    "courses.view", "grades.view", "schedules.view",
+ }
+ _FINANCE_LOOKUP = {
+     "school.view", "school_years.view", "directions.view", "classes.view",
+@@ -142,7 +149,8 @@
+         "permissions": _ACADEMIC_VIEW | {
+             "users.view", "attendance.view", "attendance.manage",
+             "attendance.lock", "attendance.correct",
+-            "students.manage", "enrollments.manage", "assignments.manage", "sync.use",
++            "students.manage", "enrollments.manage", "assignments.manage",
++            "courses.manage", "grades.manage", "schedules.manage", "sync.use",
+         },
+     },
+     "director": {
+--- a/core/views.py
++++ b/core/views.py
+@@ -43,6 +43,8 @@
+     "session": lambda obj: getattr(obj, "school_id", None),
+     "line": lambda obj: getattr(obj, "session", None) and obj.session.school_id,
+     "transaction": lambda obj: getattr(obj, "school_id", None),
++    "course": lambda obj: obj.school_year.school_id,
++    "teacher": lambda obj: getattr(obj, "school_id", None),
+ }
+ 
+ 
+@@ -202,6 +204,7 @@
+     "cash_box": lambda obj: obj.direction_id,
+     "session": lambda obj: obj.direction_id,
+     "line": lambda obj: obj.session.direction_id,
++    "course": lambda obj: obj.school_class.direction_id,
+ }
+ 
+ 
+--- a/main/openapi.py
++++ b/main/openapi.py
+@@ -16,6 +16,7 @@
+     "cash-closures": "Clôtures de caisse",
+     "cashier": "Espace caissier",
+     "classes": "Classes",
++    "courses": "Cours",
+     "dashboard": "Tableaux de bord",
+     "debts": "Dettes scolaires",
+     "directions": "Directions",
+@@ -25,6 +26,7 @@
+     "fee-items": "Rubriques de frais",
+     "fee-scales": "Barèmes de frais",
+     "finance": "Rapports financiers",
++    "grades": "Notes",
+     "installments": "Échéances",
+     "me": "Mon compte",
+     "payslip-lines": "Lignes de paie",
+@@ -37,6 +39,7 @@
+     "salary-advances": "Avances sur salaire",
+     "salary-contracts": "Contrats de salaire",
+     "school-years": "Années scolaires",
++    "schedules": "Horaires",
+     "schools": "Établissements",
+     "settings": "Paramètres d'établissement",
+     "staff": "Personnel",
+@@ -59,6 +62,7 @@
+     "cash-closures": "clôtures de caisse",
+     "classes": "classes",
+     "corrections": "corrections de présence",
++    "courses": "cours",
+     "debts": "dettes scolaires",
+     "directions": "directions",
+     "devices": "appareils de synchronisation",
+@@ -67,6 +71,7 @@
+     "features": "fonctionnalités",
+     "fee-items": "rubriques de frais",
+     "fee-scales": "barèmes de frais",
++    "grades": "notes",
+     "installments": "échéances",
+     "lines": "lignes de présence",
+     "memberships": "adhésions à un établissement",
+@@ -77,6 +82,7 @@
+     "salary-advances": "avances sur salaire",
+     "salary-contracts": "contrats de salaire",
+     "school-years": "années scolaires",
++    "schedules": "créneaux horaires",
+     "schools": "établissements",
+     "settings": "paramètres d'établissement",
+     "staff": "membres du personnel",
+@@ -310,7 +316,7 @@
+     ),
+     ("/api/students/{id}/record/", "get"): (
+         "Consulter le dossier d'un élève",
+-        "Renvoie l'identité, l'historique des classes et, selon les permissions, la situation financière.",
++        "Renvoie l'historique des classes, les notes par année et période et, selon les permissions, la situation financière.",
+     ),
+     ("/api/approval-requests/{id}/approve/", "post"): (
+         "Approuver une demande",
+--- a/main/tests_roles.py
++++ b/main/tests_roles.py
+@@ -10,7 +10,9 @@
+ 
+ from academic.models import (
+     Class,
++    Course,
+     Direction,
++    Grade,
+     Staff,
+     Student,
+     StudentClassHistory,
+@@ -776,7 +778,55 @@
+ 
+ 
+ class AcademicModuleTests(RoleTestBase):
+-    def test_student_record_with_class_history(self):
++    def test_courses_grades_schedule_and_student_record(self):
++        teacher = Staff.objects.create_user(
++            "prof", "prof@x.test", school=self.school, employee_number="T9", staff_type="teacher",
++        )
++        client = self.as_user(self.proviseur)
++        course = client.post(
++            "/api/courses/",
++            {"school_class": self.class_p.id, "school_year": self.year.id,
++             "name": "Mathématiques", "max_points": "20", "teacher": teacher.id},
++            format="json",
++        )
++        self.assertEqual(course.status_code, 201, course.content)
++        too_high = client.post(
++            "/api/grades/",
++            {"student": self.student_p.id, "course": course.data["id"], "period": "P1", "score": "25"},
++            format="json",
++        )
++        self.assertEqual(too_high.status_code, 400, too_high.content)
++        not_enrolled = client.post(
++            "/api/grades/",
++            {"student": self.student_s.id, "course": course.data["id"], "period": "P1", "score": "12"},
++            format="json",
++        )
++        self.assertEqual(not_enrolled.status_code, 400, not_enrolled.content)
++        for period, score in (("P1", "14"), ("EX1", "30")):
++            grade = client.post(
++                "/api/grades/",
++                {"student": self.student_p.id, "course": course.data["id"], "period": period, "score": score},
++                format="json",
++            )
++            self.assertEqual(grade.status_code, 201, grade.content)
++        self.assertEqual(Grade.objects.get(period="EX1").max_score, Decimal("40"))
++
++        slot = client.post(
++            "/api/schedules/",
++            {"school_class": self.class_p.id, "school_year": self.year.id, "course": course.data["id"],
++             "day_of_week": 1, "start_time": "08:00", "end_time": "09:00"},
++            format="json",
++        )
++        self.assertEqual(slot.status_code, 201, slot.content)
++        self.assertEqual(slot.data["teacher"], teacher.id)
++        overlap = client.post(
++            "/api/schedules/",
++            {"school_class": self.class_s.id, "school_year": self.year.id, "teacher": teacher.id,
++             "day_of_week": 1, "start_time": "08:30", "end_time": "09:30"},
++            format="json",
++        )
++        self.assertEqual(overlap.status_code, 400, overlap.content)
++
+         previous_year = SchoolYear.objects.create(
+             school=self.school, name="Ancienne", start_date=YEAR_START - timedelta(days=365),
+             end_date=YEAR_START - timedelta(days=30),
+@@ -789,18 +839,19 @@
+         self.assertEqual(record.status_code, 200, record.content)
+         self.assertEqual(len(record.data["class_history"]), 2)
+         self.assertEqual(record.data["current_class"]["school_class"], self.class_p.id)
+-        self.assertNotIn("grades", record.data)
++        periods = record.data["grades"][0]["periods"]
++        self.assertEqual([p["period"] for p in periods], ["EX1", "P1"])
+         self.assertIsNone(record.data["finance"])
+         with_finance = self.as_user(self.promoter).get(f"/api/students/{self.student_p.id}/record/")
+         self.assertIsNotNone(with_finance.data["finance"])
+-
+-    def test_courses_grades_and_schedules_postponed(self):
+-        """Cours, notes et horaires sont reportés à la prochaine version."""
+-        client = self.as_user(self.admin)
+-        for path in ("/api/courses/", "/api/grades/", "/api/schedules/"):
+-            self.assertEqual(client.get(path).status_code, 404, path)
+-        perms = self.as_user(self.proviseur).get("/api/me/").data["permissions"]
+-        self.assertFalse([p for p in perms if p.split(".")[0] in ("courses", "grades", "schedules")])
++        self.assertEqual(
++            self.as_user(self.directeur).post(
++                "/api/grades/",
++                {"student": self.student_p.id, "course": course.data["id"], "period": "P2", "score": "10"},
++                format="json",
++            ).status_code,
++            403,
++        )
+ 
+ 
+ class SubscriptionPlanTests(RoleTestBase):
+--- a/saas/management/commands/seed_demo.py
++++ b/saas/management/commands/seed_demo.py
+@@ -29,7 +29,10 @@
+ from academic.models import (
+     Assignment,
+     Class,
++    Course,
+     Direction,
++    Grade,
++    ScheduleSlot,
+     Staff,
+     Student,
+     StudentClassHistory,
+@@ -112,6 +115,15 @@
+ # Rubrique limitée à une direction et à une classe précise.
+ RESTRICTED_FEE = ("Location de salle", Decimal("20.00"), "USD", "SECONDARY", ["3e Commerciale"])
+ 
++COURSES = [
++    # classe, cours, maximum par période, enseignant
++    ("1re Primaire", "Mathématiques", Decimal("20"), "enseignant1"),
++    ("1re Primaire", "Français", Decimal("20"), "enseignant1"),
++    ("6e Secondaire", "Mathématiques", Decimal("40"), "enseignant3"),
++    ("3e Commerciale", "Comptabilité", Decimal("40"), "enseignant3"),
++]
++
++
+ class Command(BaseCommand):
+     help = f"Crée un jeu de données de démonstration complet (mot de passe : {PASSWORD})."
+ 
+@@ -156,6 +168,7 @@
+         self._treasury(school, admin, cash_boxes, students, fee_items)
+         self._payroll(school, admin, teachers)
+         self._attendance(school, year, directions, staff, admin)
++        self._academics(year, classes, staff, students)
+         promoter = next(s for s in staff if s.username == "promoteur")
+         if school.owner_id != promoter.pk:
+             school.owner = promoter
+@@ -700,6 +713,45 @@
+                             else None,
+                         )
+ 
++    def _academics(self, year, classes, staff, students):
++        by_username = {s.username: s for s in staff}
++        courses = {}
++        for class_name, name, max_points, teacher in COURSES:
++            course, _ = Course.objects.get_or_create(
++                school_class=classes[class_name],
++                school_year=year,
++                name=name,
++                defaults={"max_points": max_points, "teacher": by_username[teacher]},
++            )
++            courses[(class_name, name)] = course
++        for slot_index, ((class_name, _), course) in enumerate(courses.items()):
++            ScheduleSlot.objects.get_or_create(
++                school_class=course.school_class,
++                school_year=year,
++                course=course,
++                day_of_week=ScheduleSlot.Day.MONDAY + slot_index % 5,
++                start_time="08:00",
++                defaults={"end_time": "09:40", "teacher": course.teacher, "room": "A1"},
++            )
++        enrolled = {
++            enrollment.student_id: enrollment.school_class_id
++            for enrollment in StudentClassHistory.objects.filter(school_year=year)
++        }
++        for index, student in enumerate(students):
++            for course in courses.values():
++                if enrolled.get(student.pk) != course.school_class_id:
++                    continue
++                for period, ratio in (("P1", Decimal("0.70")), ("P2", Decimal("0.62"))):
++                    score = (course.max_points * (ratio + Decimal(index % 3) / 20)).quantize(
++                        Decimal("0.5")
++                    )
++                    Grade.objects.get_or_create(
++                        student=student,
++                        course=course,
++                        period=period,
++                        defaults={"score": min(score, course.max_points)},
++                    )
++
+     def _report(self, school, year, staff, students, cash_boxes):
+         counts = {
+             "École": School.objects.filter(name=DEMO_SCHOOL).count(),
+@@ -715,6 +767,9 @@
+             "Transactions": Transaction.objects.filter(school=school).count(),
+             "Affectations financières": Allocation.objects.filter(school=school).count(),
+             "Fiches de paie": Payslip.objects.filter(school=school).count(),
++            "Cours": Course.objects.filter(school_year=year).count(),
++            "Notes": Grade.objects.filter(course__school_year=year).count(),
++            "Créneaux horaires": ScheduleSlot.objects.filter(school_year=year).count(),
+         }
+         self.stdout.write(self.style.SUCCESS("Données de démonstration prêtes."))
+         for label, value in counts.items():
+--- a/saas/tests_seed.py
++++ b/saas/tests_seed.py
+@@ -13,7 +13,7 @@
+ from rest_framework.test import APIClient
+ 
+ from academic.models import (
+-    Assignment, Class, Direction, Staff, Student,
++    Assignment, Class, Course, Direction, Grade, ScheduleSlot, Staff, Student,
+ )
+ from attendance.models import AttendanceLine, AttendanceSession
+ from fees.models import FeeItem, FeeScale, Installment, StudentDebt
+@@ -145,6 +145,9 @@
+         self.assertEqual(first["salary_contracts"], 3)
+         self.assertEqual(first["payslips"], 3)
+         self.assertGreater(first["lines"], 0)
++        self.assertEqual(Course.objects.count(), 4)
++        self.assertEqual(Grade.objects.count(), 14)
++        self.assertEqual(ScheduleSlot.objects.count(), 4)
+         school = School.objects.get(name="École Démo CGA")
+         self.assertEqual(school.owner.username, "promoteur")
+         directeur = UserSchoolMembership.objects.get(user__username="directeur")
+--- a/templates/home.html
++++ b/templates/home.html
+@@ -68,7 +68,7 @@
+   <section aria-labelledby="modules">
+     <h2 id="modules">Modules</h2>
+     <ul>
+-      <li>Élèves, classes, inscriptions et historique des classes</li>
++      <li>Élèves, classes, inscriptions, cours, notes et horaires</li>
+       <li>Présences et ponctualité du personnel</li>
+       <li>Frais scolaires, perception (entrées) et décaissements (sorties)</li>
+       <li>Approbations du promoteur, trésorerie et paie</li>

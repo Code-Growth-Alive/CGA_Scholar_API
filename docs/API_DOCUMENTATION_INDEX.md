@@ -181,7 +181,6 @@ curl "http://localhost:8000/api/me/" \
 | **Swagger UI** | `{base}/api/docs/` | Interactif |
 | **OpenAPI Schema** | `{base}/api/schema/` | JSON |
 | **ReDoc** | `{base}/api/redoc/` | HTML |
-| **Admin Django** | `{base}/admin/` | Staff only |
 | **GitHub** | github.com/DestinBir/CGA_Scholar | Public |
 
 ---

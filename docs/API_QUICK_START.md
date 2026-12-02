@@ -34,7 +34,6 @@ python manage.py runserver
 | **Swagger UI** | `http://localhost:8000/api/docs/` |
 | **OpenAPI Schema** | `http://localhost:8000/api/schema/` |
 | **ReDoc** | `http://localhost:8000/api/redoc/` |
-| **Admin Django** | `http://localhost:8000/admin/` |
 
 ---
 
