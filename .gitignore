@@ -13,7 +13,14 @@ venv/
 .venv/
 
 # Django
-#*.sqlite3
+# Bases SQLite et sauvegardes : jamais dans le dépôt (voir docs/DEPLOIEMENT_CPANEL.md)
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+backups/
+# Passenger (redémarrage)
+tmp/
 *.log
 logs/
 local_settings.py
