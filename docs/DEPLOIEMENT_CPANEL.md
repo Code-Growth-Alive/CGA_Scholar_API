@@ -92,13 +92,31 @@ source /home/COMPTE/virtualenv/CGA_Scholar/3.12/bin/activate && cd /home/COMPTE/
 
 ## 4. Configuration (`.env`)
 
+`.env.example` contient la configuration du serveur `api.codegrowthalive.com`,
+sauf les deux secrets. Un fichier `.env.production` complet peut être
+préparé sur le poste de l'équipe : il est ignoré par Git et se téléverse sur
+le serveur sous le nom `.env`.
+
 ```bash
 cd ~/CGA_Scholar
-cp .env.example .env
+cp .env.example .env          # ou téléverser .env.production sous le nom .env
 chmod 600 .env
 mkdir -p ~/cgascholar_data/{media,backups,logs}
 python3 -c "import secrets; print(secrets.token_urlsafe(50))"   # clé secrète
 ```
+
+Les chemins relatifs de `.env` sont rapportés au dossier du projet :
+`../cgascholar_data` désigne `/home/COMPTE/cgascholar_data`, hors du dépôt.
+
+### Variables saisies dans « Setup Python App »
+
+L'écran de l'application propose aussi des *Environment variables*. Elles
+**l'emportent sur `.env`**, mais seulement pour le site : le terminal (et donc
+`deploy.sh`, `migrate`, `backup_db`, les tâches cron) ne les voit pas. Deux
+valeurs différentes pour la même variable donnent un site et des commandes qui
+ne travaillent pas sur la même base. Recommandation : **tout mettre dans
+`.env` et supprimer ces variables de l'interface**, ou les garder strictement
+identiques à `.env`.
 
 Valeurs à renseigner au minimum :
 
@@ -106,16 +124,17 @@ Valeurs à renseigner au minimum :
 |---|---|
 | `DJANGO_DEBUG` | `False` |
 | `DJANGO_SECRET_KEY` | la clé générée ci-dessus (40 caractères minimum) |
-| `DJANGO_ALLOWED_HOSTS` | `api.example.com` |
-| `CSRF_TRUSTED_ORIGINS` | `https://api.example.com` |
-| `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` | l'adresse du frontend, par exemple `https://scholar-cga.netlify.app` |
+| `DJANGO_ALLOWED_HOSTS` | `api.codegrowthalive.com` |
+| `CSRF_TRUSTED_ORIGINS` | `https://api.codegrowthalive.com`, le frontend et, pour les tests, les adresses locales |
+| `FRONTEND_URL` | l'adresse exacte du frontend, `https://scholar-cga.netlify.app` (sert aux liens des e-mails : pas de `*`) |
+| `CORS_ALLOWED_ORIGINS` | les origines autorisées à appeler l'API depuis un navigateur, séparées par des virgules (pas de `*`) |
 | `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE` | `True` (SSL actif) |
 | `DB_ENGINE` | `django.db.backends.sqlite3` |
-| `DB_NAME` | `/home/COMPTE/cgascholar_data/db.sqlite3` |
-| `MEDIA_ROOT` | `/home/COMPTE/cgascholar_data/media` |
+| `DB_NAME` | `../cgascholar_data/db.sqlite3` |
+| `MEDIA_ROOT` | `../cgascholar_data/media` |
 | `SERVE_MEDIA` | `True` (Django sert `/media/`) |
-| `LOG_DIR` | `/home/COMPTE/cgascholar_data/logs` |
-| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | le compte e-mail cPanel utilisé pour les notifications |
+| `LOG_DIR` | `../cgascholar_data/logs` |
+| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | le compte e-mail cPanel. Port `465` : `EMAIL_USE_SSL=True` et `EMAIL_USE_TLS=False` ; port `587` : l'inverse |
 | `DEFAULT_USER_PASSWORD` | vide (mot de passe aléatoire) ou valeur commune imposée |
 | `APP_ENVIRONMENT` | `test` tant que l'application est en phase de test |
 

@@ -61,3 +61,28 @@ class MediaServingTests(SimpleTestCase):
                     "/media/../settings.py", HTTP_HOST="localhost", secure=True
                 )
                 self.assertIn(missing.status_code, (400, 404))
+
+
+class EnvFileTests(SimpleTestCase):
+    def test_quotes_inside_values_are_kept(self):
+        import os
+
+        from main.settings import _load_env_file
+
+        keys = ("CGA_T_CSP", "CGA_T_PWD", "CGA_T_QUOTED")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / ".env"
+            path.write_text(
+                "CGA_T_CSP=default-src 'self'; frame-src 'self'\n"
+                "CGA_T_PWD=#secret@2026\n"
+                'CGA_T_QUOTED="CGA Scholar"\n',
+                encoding="utf-8",
+            )
+            try:
+                _load_env_file(path)
+                self.assertEqual(os.environ["CGA_T_CSP"], "default-src 'self'; frame-src 'self'")
+                self.assertEqual(os.environ["CGA_T_PWD"], "#secret@2026")
+                self.assertEqual(os.environ["CGA_T_QUOTED"], "CGA Scholar")
+            finally:
+                for key in keys:
+                    os.environ.pop(key, None)

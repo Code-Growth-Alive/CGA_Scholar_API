@@ -15,11 +15,22 @@ def _load_env_file(path):
             continue
         key, value = line.split("=", 1)
         key = key.strip()
+        value = value.strip()
+        # Retire seulement des guillemets qui encadrent toute la valeur : une
+        # valeur comme « ... frame-src 'self' » garde son dernier guillemet.
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
         if key:
-            os.environ.setdefault(key, value.strip().strip('"').strip("'"))
+            os.environ.setdefault(key, value)
 
 
 _load_env_file(BASE_DIR / ".env")
+
+
+def _project_path(value):
+    """Chemin issu de .env : un chemin relatif est rapporté au dossier du projet
+    (Passenger, cron et le terminal n'ont pas le même répertoire courant)."""
+    return (BASE_DIR / Path(value).expanduser()).resolve()
 
 # Désactivé par défaut : seul DJANGO_DEBUG=True dans .env l'active (développement).
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("true", "1", "yes")
@@ -176,9 +187,7 @@ if not DB_IS_SQLITE:
 
 DB_NAME = os.environ.get("DB_NAME", "db.sqlite3" if DB_IS_SQLITE else "cgascholar")
 if DB_IS_SQLITE:
-    # Chemin relatif : rapporté au dossier du projet (Passenger, cron et shell
-    # n'ont pas le même répertoire courant).
-    DB_NAME = str((BASE_DIR / DB_NAME).resolve())
+    DB_NAME = str(_project_path(DB_NAME))
 
 DATABASES = {
     "default": {
@@ -211,7 +220,7 @@ DATABASES = {
 }
 
 # Sauvegardes de la base SQLite (commande « backup_db »).
-BACKUP_DIR = Path(
+BACKUP_DIR = _project_path(
     os.environ.get(
         "BACKUP_DIR",
         Path(DATABASES["default"]["NAME"]).parent / "backups"
@@ -257,7 +266,7 @@ STORAGES = {
 }
 
 MEDIA_URL = "media/"
-MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+MEDIA_ROOT = _project_path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
 # Sans serveur dédié aux fichiers (cPanel/Passenger), Django sert lui-même
 # les fichiers téléversés (logos, pièces justificatives).
 SERVE_MEDIA = os.environ.get("SERVE_MEDIA", "True").lower() in ("true", "1", "yes")
@@ -364,7 +373,7 @@ SIMPLE_JWT = {
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "DEBUG" if DEBUG else "INFO").upper()
 LOG_FORMAT = os.environ.get("LOG_FORMAT", "console" if DEBUG else "json").lower()
 LOG_FORMATTER = "json" if LOG_FORMAT == "json" else "verbose"
-LOG_DIR = Path(os.environ.get("LOG_DIR", BASE_DIR / "logs"))
+LOG_DIR = _project_path(os.environ.get("LOG_DIR", BASE_DIR / "logs"))
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 LOG_MAX_BYTES = int(os.environ.get("LOG_MAX_BYTES", str(10 * 1024 * 1024)))
 LOG_BACKUP_COUNT = int(os.environ.get("LOG_BACKUP_COUNT", "5"))
