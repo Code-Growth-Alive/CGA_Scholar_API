@@ -1,0 +1,558 @@
+###############################################################################
+# B-Shule — Plan de test de bout en bout (version du 05/12/2026), côté API.
+# Extension VS Code « REST Client » : cliquer « Send Request » au-dessus de
+# chaque requête, dans l'ordre. Les identifiants renvoyés (école, années,
+# classes…) se reportent dans les variables ci-dessous.
+#
+# ATTENTION — tant que le correctif « e-mails non bloquants » (EMAIL_TIMEOUT,
+# envoi après validation) n'est pas déployé, toute requête qui envoie un
+# e-mail (création de compte, changement de mot de passe, promoteur,
+# approbations, inscription) bloque l'API et verrouille la base SQLite.
+###############################################################################
+
+@base = https://api.b-shule.com/api
+@school = 3
+@year = 2
+@dirPrimaire = 4
+@dirSecondaire = 5
+@caissePrimaire = 4
+@minerval = 0
+@categorie = 0
+
+@adminToken = {{admin.response.body.access}}
+@promoToken = {{promo1.response.body.access}}
+@provToken = {{prov.response.body.access}}
+@caisseToken = {{caisse.response.body.access}}
+@comptaToken = {{compta.response.body.access}}
+@prefetToken = {{prefet.response.body.access}}
+@dirToken = {{dir.response.body.access}}
+
+### ---------------------------------------------------------------- Phase 1
+### 1.1 Connexion admin
+# @name admin
+POST {{base}}/auth/login/
+Content-Type: application/json
+
+{"username": "admin", "password": "123456789"}
+
+### 1.1 Profil (rôle cga_admin, pas d'écran de choix)
+GET {{base}}/me/
+Authorization: Bearer {{adminToken}}
+
+### 1.2 Nouvelle école
+POST {{base}}/schools/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"name": "École Pilote Test", "legal_name": "École Pilote Test ASBL",
+ "address": "Av. de la Mission 12, Bukavu", "phone": "+243990000001",
+ "email": "pilote.test@example.com", "active_currencies": ["USD", "CDF"]}
+
+### 1.2 Paramètres initiaux (directions, caisses, année, règles)
+POST {{base}}/schools/{{school}}/setup/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{}
+
+### 1.3 Résumé de l'école
+GET {{base}}/dashboard/super-admin/schools/
+Authorization: Bearer {{adminToken}}
+
+### 1.4 Abonnement (billing_cycle : monthly | quarterly | yearly)
+POST {{base}}/subscriptions/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"school": {{school}}, "plan": 1, "start_date": "2026-12-05", "end_date": "2027-12-04",
+ "status": "active", "price": "100.00", "currency": "USD", "billing_cycle": "yearly"}
+
+### 1.4 Abonnement visible depuis la fiche école
+GET {{base}}/subscriptions/?school={{school}}
+Authorization: Bearer {{adminToken}}
+
+### 1.5 Créer le compte du promoteur (mot de passe initial renvoyé une fois)
+POST {{base}}/platform/schools/{{school}}/promoter/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username": "promo.test1", "first_name": "Paul", "last_name": "Promoteur",
+ "email": "promo.test1@example.com"}
+
+### 1.6 Désigner le responsable (owner = id de promo.test1)
+PATCH {{base}}/platform/schools/{{school}}/owner/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"owner": 19}
+
+### 1.7 Membres
+GET {{base}}/schools/{{school}}/memberships/
+Authorization: Bearer {{adminToken}}
+
+### ---------------------------------------------------------------- Phase 2
+### 2.1 Connexion du promoteur (must_change_password dans /me)
+# @name promo1
+POST {{base}}/auth/login/
+Content-Type: application/json
+
+{"username": "promo.test1", "password": "MOT_DE_PASSE_INITIAL"}
+
+### 2.2 Changer le mot de passe
+POST {{base}}/auth/change-password/
+Authorization: Bearer {{promoToken}}
+Content-Type: application/json
+
+{"old_password": "MOT_DE_PASSE_INITIAL", "new_password": "Pilote#2026a",
+ "new_password_confirm": "Pilote#2026a"}
+
+### 2.3 Modifier mon profil
+PATCH {{base}}/me/
+Authorization: Bearer {{promoToken}}
+Content-Type: application/json
+
+{"phone": "+243990000010", "address": "Bukavu, Ibanda"}
+
+### 2.4 Établissement
+PATCH {{base}}/schools/{{school}}/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"name": "École Pilote Test", "address": "Av. de la Mission 14, Bukavu"}
+
+### 2.4 Logo (multipart, champ « logo »)
+POST {{base}}/schools/{{school}}/logo/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: multipart/form-data; boundary=----cga
+
+------cga
+Content-Disposition: form-data; name="logo"; filename="logo.png"
+Content-Type: image/png
+
+< ./diagrams/fees.png
+------cga--
+
+### 2.5 Règles de l'école : lire l'id
+GET {{base}}/settings/current/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### 2.5 Règles de l'école : seuil, opérations sensibles, 60 %, A5
+PATCH {{base}}/settings/3/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"outflow_approval_mode": "threshold", "outflow_approval_threshold_usd": "100",
+ "outflow_approval_threshold_cdf": "300000", "sensitive_actions_require_approval": true,
+ "revenue_split_personnel": "60", "paper_size": "A5",
+ "document_header": "École Pilote Test — Bukavu", "document_footer": "Merci de conserver ce reçu."}
+
+### 2.6 Années scolaires (2026-2027 existe déjà après les paramètres initiaux)
+GET {{base}}/school-years/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### 2.6 Ajuster les dates puis activer
+PATCH {{base}}/school-years/{{year}}/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"start_date": "2026-09-01", "end_date": "2027-06-30"}
+
+###
+POST {{base}}/school-years/{{year}}/activate/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### 2.7 Classes (répéter pour 2e primaire et 1re secondaire)
+POST {{base}}/classes/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"direction": {{dirPrimaire}}, "name": "1re primaire", "level": "1"}
+
+### 2.8 Rubrique (répéter pour « Frais connexes »)
+POST {{base}}/fee-items/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "label": "Minerval"}
+
+### 2.8 Catégorie de dépense
+POST {{base}}/expense-categories/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "label": "Fournitures"}
+
+### 2.9 Barème Minerval 120 USD pour toutes les classes
+POST {{base}}/fee-items/{{minerval}}/configure-scales/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school_year": {{year}}, "amount": "120", "currency": "USD"}
+
+### 2.9 Tranches (rang 1 à 3, une requête par barème et par tranche)
+POST {{base}}/installments/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"fee_scale": 0, "rank": 1, "due_date": "2026-10-01", "amount": "40"}
+
+### 2.10 Taux de change
+POST {{base}}/exchange-rates/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "date": "2026-12-05", "source_currency": "USD",
+ "target_currency": "CDF", "rate": "2850"}
+
+###
+GET {{base}}/exchange-rates/current/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### 2.11 Caisses
+GET {{base}}/cash-boxes/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### 2.11 Le promoteur ne doit pas désigner le caissier (attendu 403)
+PATCH {{base}}/cash-boxes/{{caissePrimaire}}/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"cashier": 19}
+
+### 2.12 Utilisateurs et membres : lecture seule (POST attendu 403)
+GET {{base}}/users/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+###
+POST {{base}}/users/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"username": "x.promo.test", "email": "x.promo@example.com", "role": "teacher", "school": {{school}}}
+
+### ---------------------------------------------------------------- Phase 3
+### 3.1 Directeur (mot de passe vide = provisoire renvoyé dans initial_password)
+POST {{base}}/users/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username": "dir.test", "email": "dir.test@example.com", "first_name": "Denis",
+ "last_name": "Directeur", "role": "director", "school": {{school}}, "direction": {{dirPrimaire}}}
+
+### 3.2 Proviseur
+POST {{base}}/users/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username": "prov.test", "email": "prov.test@example.com", "role": "proviseur", "school": {{school}}}
+
+### 3.3 Caissier de la caisse primaire
+POST {{base}}/users/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username": "caisse.test", "email": "caisse.test@example.com", "role": "cashier",
+ "school": {{school}}, "cash_box": {{caissePrimaire}}}
+
+### 3.4 Comptable
+POST {{base}}/users/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username": "compta.test", "email": "compta.test@example.com", "role": "accountant", "school": {{school}}}
+
+### 3.5 Préfet
+POST {{base}}/users/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username": "prefet.test", "email": "prefet.test@example.com", "role": "prefet", "school": {{school}}}
+
+### 3.6 Membres (6 attendus)
+GET {{base}}/schools/{{school}}/memberships/
+Authorization: Bearer {{adminToken}}
+
+### 3.7 Filtre rôle + recherche
+GET {{base}}/users/?role=proviseur&search=test
+Authorization: Bearer {{adminToken}}
+
+### ---------------------------------------------------------------- Phase 4
+### 4.1 Proviseur
+# @name prov
+POST {{base}}/auth/login/
+Content-Type: application/json
+
+{"username": "prov.test", "password": "MOT_DE_PASSE"}
+
+###
+GET {{base}}/staff/
+Authorization: Bearer {{provToken}}
+X-School-Id: {{school}}
+
+### 4.2 Adapter le rôle Proviseur pour cette école (+ staff.manage)
+GET {{base}}/schools/{{school}}/roles/proviseur/
+Authorization: Bearer {{adminToken}}
+
+###
+PATCH {{base}}/schools/{{school}}/roles/proviseur/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"permissions": ["…permissions actuelles…", "staff.manage"]}
+
+### 4.4 Définition globale inchangée
+GET {{base}}/roles/proviseur/
+Authorization: Bearer {{adminToken}}
+
+### ---------------------------------------------------------------- Phase 5
+### 5.1 Enseignant
+POST {{base}}/staff/
+Authorization: Bearer {{provToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"username": "ens1.test", "email": "ens1.test@example.com", "first_name": "Eric",
+ "employee_number": "ENS-T1", "staff_type": "teacher", "school": {{school}}, "direction": {{dirPrimaire}}}
+
+### 5.2 Élève
+POST {{base}}/students/
+Authorization: Bearer {{provToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"username": "eleve1.test", "first_name": "Esther", "school": {{school}}}
+
+### 5.3 Pointage : session, tous présents, validation
+POST {{base}}/attendance/sessions/
+Authorization: Bearer {{provToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "direction": {{dirPrimaire}}, "school_year": {{year}}, "date": "2026-12-05"}
+
+### 5.4 Rapports de présence
+GET {{base}}/attendance/reports/
+Authorization: Bearer {{provToken}}
+X-School-Id: {{school}}
+
+### ---------------------------------------------------------------- Phase 6
+### 6.1 Générer les dettes de l'année
+POST {{base}}/school-years/{{year}}/generate-debts/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### 6.2 Solvabilité
+GET {{base}}/debts/?school_year={{year}}
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### ---------------------------------------------------------------- Phase 7
+### 7.1 Caissier : élèves de sa section
+# @name caisse
+POST {{base}}/auth/login/
+Content-Type: application/json
+
+{"username": "caisse.test", "password": "MOT_DE_PASSE"}
+
+###
+GET {{base}}/cashier/students/
+Authorization: Bearer {{caisseToken}}
+X-School-Id: {{school}}
+
+### 7.2 Encaisser 50 USD de Minerval
+POST {{base}}/transactions/
+Authorization: Bearer {{caisseToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "cash_box": {{caissePrimaire}}, "type": "STUDENT_PAYMENT", "amount": "50",
+ "currency": "USD", "student": 0, "fee_item": {{minerval}}}
+
+### 7.3 Autre entrée : don 20 USD
+POST {{base}}/transactions/
+Authorization: Bearer {{caisseToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "cash_box": {{caissePrimaire}}, "type": "OTHER_INCOME", "amount": "20",
+ "currency": "USD", "reason": "Don"}
+
+### 7.4 Comptable
+# @name compta
+POST {{base}}/auth/login/
+Content-Type: application/json
+
+{"username": "compta.test", "password": "MOT_DE_PASSE"}
+
+### 7.5 Journal et affectation des recettes
+GET {{base}}/cash-boxes/{{caissePrimaire}}/journal/
+Authorization: Bearer {{comptaToken}}
+X-School-Id: {{school}}
+
+###
+GET {{base}}/finance/revenue-allocation/
+Authorization: Bearer {{comptaToken}}
+X-School-Id: {{school}}
+
+### ---------------------------------------------------------------- Phase 8
+### 8.1 Préfet
+# @name prefet
+POST {{base}}/auth/login/
+Content-Type: application/json
+
+{"username": "prefet.test", "password": "MOT_DE_PASSE"}
+
+### 8.1 / 8.2 Demande de sortie (40 USD sous le seuil, 250 USD au-dessus)
+POST {{base}}/transactions/
+Authorization: Bearer {{prefetToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "cash_box": {{caissePrimaire}}, "type": "EXPENSE", "amount": "40",
+ "currency": "USD", "category": {{categorie}}, "counterparty": "Librairie", "reason": "Craies"}
+
+### 8.3 / 8.4 Approuver (promoteur)
+POST {{base}}/transactions/0/approve/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+### 8.5 Rejeter avec motif
+POST {{base}}/transactions/0/reject/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"reason": "Budget épuisé"}
+
+### 8.6 À décaisser
+GET {{base}}/transactions/?status=APPROVED
+Authorization: Bearer {{caisseToken}}
+X-School-Id: {{school}}
+
+### 8.7 / 8.8 Décaisser (refusé si le solde est insuffisant)
+POST {{base}}/transactions/0/disburse/
+Authorization: Bearer {{caisseToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"reference": "BS-001", "counterparty": "Librairie"}
+
+### 8.9 Clôture de la journée
+POST {{base}}/cash-closures/
+Authorization: Bearer {{caisseToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"school": {{school}}, "cash_box": {{caissePrimaire}}, "date": "2026-12-05", "currency": "USD",
+ "theoretical_balance": "30", "counted_balance": "29"}
+
+### ---------------------------------------------------------------- Phase 9
+### 9.1 Demande d'annulation d'un reçu
+POST {{base}}/transactions/0/reverse/
+Authorization: Bearer {{caisseToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"reason": "Erreur de saisie"}
+
+### 9.2 / 9.3 Opérations sensibles en attente, puis approuver
+GET {{base}}/approval-requests/?status=PENDING
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+
+###
+POST {{base}}/approval-requests/0/approve/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"note": "OK"}
+
+### 9.4 Remise sur le Minerval
+POST {{base}}/debts/0/discount/
+Authorization: Bearer {{promoToken}}
+X-School-Id: {{school}}
+Content-Type: application/json
+
+{"discount_amount": "10", "discount_reason": "Fratrie"}
+
+### --------------------------------------------------------------- Phase 10
+### 10.x Directeur : lecture seule (transactions et approbations attendues 403)
+# @name dir
+POST {{base}}/auth/login/
+Content-Type: application/json
+
+{"username": "dir.test", "password": "MOT_DE_PASSE"}
+
+###
+GET {{base}}/transactions/
+Authorization: Bearer {{dirToken}}
+X-School-Id: {{school}}
+
+###
+GET {{base}}/approval-requests/
+Authorization: Bearer {{dirToken}}
+X-School-Id: {{school}}
+
+### --------------------------------------------------------- Phases 11 à 15
+### 11.3 Suspendre un membre
+PATCH {{base}}/schools/{{school}}/memberships/0/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"is_active": false}
+
+### 13.1 Rôle propre à l'école
+POST {{base}}/schools/{{school}}/roles/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"code": "secretaire", "name": "Secrétaire", "permissions": ["students.view", "students.manage"]}
+
+### 14.1 Inscription publique
+POST {{base}}/auth/register/
+Content-Type: application/json
+
+{"username": "visiteur.test", "email": "visiteur.test@example.com", "password": "Visiteur#2026",
+ "password_confirm": "Visiteur#2026"}
+
+### 14.2 Inscriptions en attente
+GET {{base}}/users/pending/
+Authorization: Bearer {{adminToken}}
+
+### 15.1 Vue d'ensemble et activité
+GET {{base}}/dashboard/super-admin/overview/?days=30
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{base}}/dashboard/super-admin/activity/?school={{school}}
+Authorization: Bearer {{adminToken}}
+
+### 15.2 Renouveler l'abonnement d'une période
+POST {{base}}/subscriptions/1/renew/
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"periods": 1}
+
+### 15.3 Désactiver / réactiver une école
+POST {{base}}/platform/schools/0/deactivate/
+Authorization: Bearer {{adminToken}}
