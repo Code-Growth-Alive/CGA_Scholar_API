@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ app.name }} — {{ app.tagline }}</title>
   <meta name="description" content="{{ app.tagline }}">
+  <link rel="icon" type="image/svg+xml" href="{{ app.favicon_url }}">
   <style>
-    :root { --ink:#13212f; --muted:#5b6b7b; --line:#dfe5ec; --accent:#0d5c8c; --bg:#f6f8fa; }
+    :root { --ink:#0B1B3F; --muted:#5b6b7b; --line:#dfe5ec; --accent:#1D4ED8; --bg:#f6f8fa; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
     main { max-width: 880px; margin: 0 auto; padding: 48px 24px 32px; }
@@ -32,16 +33,7 @@
 <main>
   <header>
     <div class="logos">
-      {% if app.logo_url %}
-        <img src="{{ app.logo_url }}" alt="Logo {{ app.name }}">
-      {% else %}
-        <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Logo {{ app.name }}">
-          <rect width="64" height="64" rx="12" fill="#0d5c8c"/>
-          <path d="M14 26 32 17l18 9-18 9z" fill="#fff"/>
-          <path d="M21 31v9c0 3 5 6 11 6s11-3 11-6v-9l-11 5.5z" fill="#cfe3f0"/>
-          <path d="M50 26v12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
-        </svg>
-      {% endif %}
+      <img src="{{ app.symbol_url }}" alt="Logo {{ app.name }}">
       {% if app.partner_logo_url %}<img src="{{ app.partner_logo_url }}" alt="Logo partenaire">{% endif %}
     </div>
     <div>

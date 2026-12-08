@@ -1,5 +1,5 @@
 @startuml payroll
-title CGA Scholar - Payroll (MLD)
+title B-Shule - Payroll (MLD)
 
 hide circle
 skinparam linetype ortho

@@ -1,5 +1,5 @@
 @startuml models_tables_v1
-title CGA Scholar - Database tables (current schema)
+title B-Shule - Database tables (current schema)
 
 hide circle
 skinparam linetype ortho

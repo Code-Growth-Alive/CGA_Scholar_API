@@ -1,5 +1,5 @@
 @startuml cga_scholar_v1_erd
-title CGA Scholar - Data model (key fields only)
+title B-Shule - Data model (key fields only)
 
 hide circle
 skinparam linetype ortho

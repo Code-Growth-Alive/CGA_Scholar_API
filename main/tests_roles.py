@@ -846,14 +846,23 @@ class SubscriptionPlanTests(RoleTestBase):
 
 class HomePageTests(TestCase):
     def test_home_page_and_app_info(self):
-        with self.settings(APP_LOGO_URL="/media/branding/logo.png", APP_VERSION="9.9.9"):
+        page = self.client.get("/")
+        self.assertContains(page, "/static/branding/bshule-symbol-color.svg")
+        self.assertContains(page, "/static/branding/bshule-favicon.svg")
+        info = APIClient().get("/api/public/app-info/")
+        self.assertTrue(info.data["logo_url"].endswith("/static/branding/bshule-logo-color.svg"))
+        with self.settings(
+            APP_LOGO_URL="/media/branding/logo.png",
+            APP_SYMBOL_URL="/media/branding/symbol.png",
+            APP_VERSION="9.9.9",
+        ):
             page = self.client.get("/")
             self.assertEqual(page.status_code, 200)
-            self.assertContains(page, "CGA Scholar")
+            self.assertContains(page, "B-Shule")
             self.assertContains(page, "9.9.9")
-            self.assertContains(page, "/media/branding/logo.png")
+            self.assertContains(page, "/media/branding/symbol.png")
             info = APIClient().get("/api/public/app-info/")
         self.assertEqual(info.status_code, 200, info.content)
-        self.assertEqual(info.data["name"], "CGA Scholar")
+        self.assertEqual(info.data["name"], "B-Shule")
         self.assertTrue(info.data["logo_url"].endswith("/media/branding/logo.png"))
         self.assertEqual(info.data["language"], "fr")

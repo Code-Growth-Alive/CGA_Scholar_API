@@ -1,20 +1,25 @@
+import logging
+import threading
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 
 from core.tenancy import PLATFORM_ADMIN_ROLE, PROMOTER_ROLE
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 EVENT_SUBJECTS = {
-    "registration": "Votre compte CGA Scholar a été créé",
-    "account_locked": "Votre compte CGA Scholar est verrouillé",
-    "password_reset": "Réinitialisation de votre mot de passe CGA Scholar",
-    "password_changed": "Votre mot de passe CGA Scholar a été modifié",
+    "registration": "Votre compte B-Shule a été créé",
+    "account_locked": "Votre compte B-Shule est verrouillé",
+    "password_reset": "Réinitialisation de votre mot de passe B-Shule",
+    "password_changed": "Votre mot de passe B-Shule a été modifié",
     "admin_password_reset": "Votre mot de passe a été réinitialisé par un administrateur",
-    "access_updated": "Vos accès CGA Scholar ont été modifiés",
+    "access_updated": "Vos accès B-Shule ont été modifiés",
     "membership_created": "Un accès à un établissement vous a été accordé",
     "membership_updated": "Votre accès à un établissement a été modifié",
     "membership_deleted": "Votre accès à un établissement a été révoqué",
@@ -27,7 +32,7 @@ EVENT_SUBJECTS = {
     "payslip_paid": "Votre fiche de paie a été payée",
     "approval_requested": "Une opération attend votre approbation",
     "approval_decided": "Votre demande d'approbation a été traitée",
-    "account_approved": "Votre compte CGA Scholar a été activé",
+    "account_approved": "Votre compte B-Shule a été activé",
     "disbursement_ready": "Une sortie validée attend le décaissement",
     "transaction_disbursed": "Une sortie a été décaissée",
 }
@@ -96,7 +101,7 @@ def send_notification(
     include_school=True,
     include_admins=True,
 ):
-    subject = EVENT_SUBJECTS.get(event, "Notification CGA Scholar")
+    subject = EVENT_SUBJECTS.get(event, "Notification B-Shule")
     addresses = (
         recipients
         if recipients is not None
@@ -119,11 +124,41 @@ def send_notification(
     }
     text_body = render_to_string("emails/notification.txt", context)
     html_body = render_to_string("emails/notification.html", context)
-    return send_mail(
-        subject,
-        text_body,
-        settings.DEFAULT_FROM_EMAIL,
-        addresses,
-        html_message=html_body,
-        fail_silently=True,
-    )
+    _schedule_delivery(subject, text_body, html_body, list(addresses))
+    return len(addresses)
+
+
+def _deliver(subject, text_body, html_body, addresses):
+    try:
+        send_mail(
+            subject,
+            text_body,
+            settings.DEFAULT_FROM_EMAIL,
+            addresses,
+            html_message=html_body,
+            fail_silently=False,
+        )
+    except Exception:  # SMTP injoignable, refus, délai dépassé…
+        logger.warning("Envoi de l'e-mail « %s » impossible.", subject, exc_info=True)
+
+
+def _schedule_delivery(subject, text_body, html_body, addresses):
+    """Envoie l'e-mail après la validation de la transaction, hors requête.
+
+    Un serveur SMTP lent ou injoignable ne doit ni retarder la réponse ni
+    garder la base verrouillée : avec SQLite, une transaction restée ouverte
+    pendant l'envoi bloque toutes les écritures (connexions comprises).
+    """
+
+    def dispatch():
+        if getattr(settings, "EMAIL_ASYNC", True) and "locmem" not in settings.EMAIL_BACKEND:
+            threading.Thread(
+                target=_deliver,
+                args=(subject, text_body, html_body, addresses),
+                name="cga-email",
+                daemon=True,
+            ).start()
+        else:
+            _deliver(subject, text_body, html_body, addresses)
+
+    transaction.on_commit(dispatch)

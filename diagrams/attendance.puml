@@ -1,5 +1,5 @@
 @startuml attendance
-title CGA Scholar - Attendance (MLD)
+title B-Shule - Attendance (MLD)
 
 hide circle
 skinparam linetype ortho

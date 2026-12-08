@@ -75,14 +75,54 @@ class EnvFileTests(SimpleTestCase):
             path.write_text(
                 "CGA_T_CSP=default-src 'self'; frame-src 'self'\n"
                 "CGA_T_PWD=#secret@2026\n"
-                'CGA_T_QUOTED="CGA Scholar"\n',
+                'CGA_T_QUOTED="B-Shule"\n',
                 encoding="utf-8",
             )
             try:
                 _load_env_file(path)
                 self.assertEqual(os.environ["CGA_T_CSP"], "default-src 'self'; frame-src 'self'")
                 self.assertEqual(os.environ["CGA_T_PWD"], "#secret@2026")
-                self.assertEqual(os.environ["CGA_T_QUOTED"], "CGA Scholar")
+                self.assertEqual(os.environ["CGA_T_QUOTED"], "B-Shule")
             finally:
                 for key in keys:
                     os.environ.pop(key, None)
+
+
+class NotificationDeliveryTests(SimpleTestCase):
+    """Un serveur SMTP défaillant ne doit ni bloquer ni faire échouer la requête."""
+
+    databases = {"default"}
+
+    def test_mail_is_sent_after_commit_and_errors_are_swallowed(self):
+        from unittest import mock
+
+        from django.core import mail
+        from django.db import transaction
+
+        from core.notifications import send_notification
+
+        mail.outbox.clear()
+        with transaction.atomic():
+            sent = send_notification("password_changed", message="m", recipients=["a@x.test"])
+            self.assertEqual(sent, 1)
+            self.assertEqual(len(mail.outbox), 0)  # rien tant que la transaction est ouverte
+        self.assertEqual(len(mail.outbox), 1)
+
+        with mock.patch("core.notifications.send_mail", side_effect=TimeoutError("smtp muet")):
+            with self.assertLogs("core.notifications", level="WARNING"):
+                send_notification("password_changed", message="m", recipients=["a@x.test"])
+
+    def test_smtp_backend_sends_in_background(self):
+        from unittest import mock
+
+        from core.notifications import send_notification
+
+        with override_settings(
+            EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend", EMAIL_ASYNC=True
+        ), mock.patch("core.notifications.threading.Thread") as thread:
+            send_notification("password_changed", message="m", recipients=["a@x.test"])
+        thread.assert_called_once()
+        thread.return_value.start.assert_called_once()
+
+    def test_email_timeout_is_configured(self):
+        self.assertGreater(settings.EMAIL_TIMEOUT, 0)

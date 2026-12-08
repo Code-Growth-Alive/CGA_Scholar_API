@@ -1889,13 +1889,19 @@ def app_info(request=None):
             return request.build_absolute_uri(url)
         return url
 
+    def branding(filename):
+        # URL non hachée : fonctionne même sans manifeste collectstatic.
+        return "/" + settings.STATIC_URL.strip("/") + "/branding/" + filename
+
     return {
         "name": settings.APP_NAME,
         "tagline": settings.APP_TAGLINE,
         "organization": settings.APP_ORGANIZATION,
         "version": settings.APP_VERSION,
         "environment": settings.APP_ENVIRONMENT,
-        "logo_url": absolute(settings.APP_LOGO_URL) or None,
+        "logo_url": absolute(settings.APP_LOGO_URL or branding("bshule-logo-color.svg")),
+        "symbol_url": absolute(settings.APP_SYMBOL_URL or branding("bshule-symbol-color.svg")),
+        "favicon_url": absolute(settings.APP_FAVICON_URL or branding("bshule-favicon.svg")),
         "partner_logo_url": absolute(settings.APP_PARTNER_LOGO_URL) or None,
         "api_url": absolute("/api/"),
         "docs_url": absolute("/api/docs/"),

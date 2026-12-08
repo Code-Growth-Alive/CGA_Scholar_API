@@ -304,9 +304,10 @@ class AuthFlowTests(TestCase):
     def test_password_reset_email_goes_only_to_affected_user(self):
         User.objects.create_superuser("root", email="root@example.com", password="x")
         mail.outbox.clear()
-        resp = self.client.post(
-            "/api/auth/forgot-password/", {"email": "ALICE@EXAMPLE.COM"}
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(
+                "/api/auth/forgot-password/", {"email": "ALICE@EXAMPLE.COM"}
+            )
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
@@ -316,15 +317,16 @@ class AuthFlowTests(TestCase):
         User.objects.create_superuser("root", email="root@example.com", password="x")
         self._login()
         mail.outbox.clear()
-        resp = self.client.post(
-            "/api/auth/change-password/",
-            {
-                "old_password": "secret123",
-                "new_password": "newsecret123",
-                "new_password_confirm": "newsecret123",
-            },
-            format="json",
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(
+                "/api/auth/change-password/",
+                {
+                    "old_password": "secret123",
+                    "new_password": "newsecret123",
+                    "new_password_confirm": "newsecret123",
+                },
+                format="json",
+            )
         self.assertEqual(resp.status_code, 200, resp.content)
         recipients = sorted(address for message in mail.outbox for address in message.to)
         self.assertEqual(

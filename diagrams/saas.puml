@@ -1,5 +1,5 @@
 @startuml saas
-title CGA Scholar - SaaS and tenancy (MLD)
+title B-Shule - SaaS and tenancy (MLD)
 
 hide circle
 skinparam linetype ortho

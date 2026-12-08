@@ -48,7 +48,7 @@ ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
         "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,[::1],testserver,api.codegrowthalive.com",
+        "localhost,127.0.0.1,[::1],testserver,api.b-shule.com",
     ).split(",")
     if host.strip()
 ]
@@ -322,7 +322,7 @@ DEFAULT_USER_PASSWORD = os.environ.get("DEFAULT_USER_PASSWORD", "")
 # Identité de l'application (page d'accueil et /api/public/app-info/)
 # ---------------------------------------------------------------------------
 
-APP_NAME = os.environ.get("APP_NAME", "CGA Scholar")
+APP_NAME = os.environ.get("APP_NAME", "B-Shule")
 APP_TAGLINE = os.environ.get(
     "APP_TAGLINE", "Gestion scolaire : élèves, présences, frais et trésorerie"
 )
@@ -331,7 +331,10 @@ APP_VERSION = os.environ.get("APP_VERSION", "1.1.0")
 APP_ENVIRONMENT = os.environ.get(
     "APP_ENVIRONMENT", "développement" if DEBUG else "production"
 )
+# Vide = logos B-Shule fournis dans core/static/branding/.
 APP_LOGO_URL = os.environ.get("APP_LOGO_URL", "")
+APP_SYMBOL_URL = os.environ.get("APP_SYMBOL_URL", "")
+APP_FAVICON_URL = os.environ.get("APP_FAVICON_URL", "")
 APP_PARTNER_LOGO_URL = os.environ.get("APP_PARTNER_LOGO_URL", "")
 APP_SUPPORT_EMAIL = os.environ.get("APP_SUPPORT_EMAIL", "")
 # ---------------------------------------------------------------------------
@@ -344,13 +347,18 @@ EMAIL_BACKEND = os.environ.get(
     if DEBUG
     else "django.core.mail.backends.smtp.EmailBackend",
 )
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@cgascholar.local")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@bshule.local")
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() in ("true", "1", "yes")
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "false").lower() in ("true", "1", "yes")
+# Délai maximal (secondes) d'une connexion SMTP : sans lui, un serveur muet
+# bloque l'envoi indéfiniment.
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
+# Envoi des e-mails en arrière-plan, après la réponse (False : envoi immédiat).
+EMAIL_ASYNC = os.environ.get("EMAIL_ASYNC", "true").lower() in ("true", "1", "yes")
 
 # ---------------------------------------------------------------------------
 # Simple JWT
@@ -455,9 +463,9 @@ LOGGING = {
 
 SPECTACULAR_SETTINGS = {
     "DISABLE_ERRORS_AND_WARNINGS": not DEBUG,
-    "TITLE": "API CGA Scholar",
+    "TITLE": "API B-Shule",
     "DESCRIPTION": (
-        "API REST de CGA Scholar pour la gestion multi-établissements : "
+        "API REST de B-Shule pour la gestion multi-établissements : "
         "comptes, vie scolaire, frais, trésorerie, paie, synchronisation et imports. "
         "Les descriptions et résumés des opérations sont en français. "
         "Les noms de routes, paramètres et champs JSON restent inchangés pour "
