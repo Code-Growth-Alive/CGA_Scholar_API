@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.db import IntegrityError
 from django.test import TestCase
+from django.utils import timezone
 
 from academic.models import Class, Direction, Student
 from saas.models import School, SchoolYear, User
@@ -73,16 +74,30 @@ class StudentDebtTests(FeesFixture):
         debt.discount_amount = Decimal("10.00")
         self.assertEqual(debt.net_due, Decimal("90.00"))
 
-    def test_other_currency_payments_ignored(self):
+    def test_other_currency_payments_are_converted(self):
+        """Un paiement en CDF est imputé sur la dette USD au taux du jour (A23)."""
+        from django.core.exceptions import ValidationError
+
+        from treasury.models import ExchangeRate
+
         debt = self.make_debt("100.00")
-        Transaction.objects.create(
+        payment = dict(
             school=self.school, created_by=self.user, cash_box=self.box,
             type=Transaction.Type.STUDENT_PAYMENT, number="REC-P-2026-000009",
             amount=Decimal("50000.00"), currency="CDF",
             student=self.student, fee_item=self.item,
         )
+        with self.assertRaises(ValidationError):  # aucun taux : refus explicite
+            Transaction.objects.create(**payment)
+        ExchangeRate.objects.create(
+            school=self.school, date=timezone.localdate(), source_currency="USD",
+            target_currency="CDF", rate=Decimal("2500"),
+        )
+        tx = Transaction.objects.create(**payment)
+        self.assertEqual(tx.applied_amount, Decimal("20.00"))
+        self.assertEqual(tx.applied_currency, "USD")
         debt.refresh_from_db()
-        self.assertEqual(debt.amount_paid, Decimal("0.00"))
+        self.assertEqual(debt.amount_paid, Decimal("20.00"))
 
 
 class FeeScaleTests(FeesFixture):

@@ -156,8 +156,9 @@ class DynamicRoleTests(RoleTestBase):
         secretary = self._member("secr", "secretaire")
         listed = self.as_user(secretary).get("/api/students/")
         self.assertEqual(listed.status_code, 200, listed.content)
-        # données de référence lisibles par tout membre ; le reste reste fermé
-        self.assertEqual(self.as_user(secretary).get("/api/fee-items/").status_code, 200)
+        # données de référence (hors finances) lisibles par tout membre ; le reste reste fermé
+        self.assertEqual(self.as_user(secretary).get("/api/classes/").status_code, 200)
+        self.assertEqual(self.as_user(secretary).get("/api/fee-items/").status_code, 403)
         debts = self.as_user(secretary).get("/api/debts/")
         self.assertEqual(debts.status_code, 403, debts.content)
         me = self.as_user(secretary).get("/api/me/")

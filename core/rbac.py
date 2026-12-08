@@ -171,6 +171,7 @@ SYSTEM_ROLES = {
         ),
         "permissions": _FINANCE_LOOKUP | {
             "finance.inflow", "finance.disburse", "cash_closures.manage", "sync.use",
+            "expense_categories.view",
         },
     },
     "accountant": {
@@ -186,13 +187,20 @@ SYSTEM_ROLES = {
     },
 }
 
-# Données de référence nécessaires à la plupart des écrans (sections, années,
-# classes, taux, catégories et rubriques de frais) : lecture accordée à tout
-# membre du personnel de l'établissement, quel que soit son rôle.
+# Données de référence nécessaires à la plupart des écrans (établissement,
+# années, sections, classes) : lecture accordée à tout membre du personnel de
+# l'établissement, quel que soit son rôle. Aucune donnée financière (taux,
+# catégories de dépenses, rubriques et barèmes de frais) : celles-ci restent
+# attachées aux rôles financiers (« le directeur ne voit rien des finances »).
 REFERENCE_VIEW_PERMISSIONS = frozenset({
     "school.view", "school_years.view", "directions.view", "classes.view",
-    "exchange_rates.view", "expense_categories.view", "fees.view",
 })
+
+# Permissions financières : jamais accordées au rôle Directeur.
+FINANCE_PERMISSION_PREFIXES = (
+    "fees.", "debts.", "exchange_rates.", "expense_categories.", "cashboxes.",
+    "finance.", "transactions.", "cash_closures.", "payroll.",
+)
 
 DEFAULT_ROLE_PERMISSIONS = {
     code: frozenset(spec["permissions"]) for code, spec in SYSTEM_ROLES.items()

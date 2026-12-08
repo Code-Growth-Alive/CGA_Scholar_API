@@ -12,7 +12,6 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
-from core.models import AuditLog
 from core.notifications import send_notification
 from core.permissions import IsSuperAdmin
 from core.rbac import PERMISSION_GROUPS, has_permission, request_permissions, role_label
@@ -26,10 +25,12 @@ from core.tenancy import (
     set_active_school_year,
 )
 from core.views import (
+    AuditMixin,
     CreatedByMixin,
     RolePermission,
     SchoolScopedViewSetMixin,
     accessible_school_ids,
+    record_audit,
 )
 
 from .models import (
@@ -43,6 +44,7 @@ from .models import (
     SchoolYear,
     Subscription,
     UserSchoolMembership,
+    add_months,
 )
 from .serializers import (
     SchoolRoleSerializer,
@@ -383,14 +385,19 @@ class SchoolMembershipViewSet(viewsets.ModelViewSet):
         )
 
     def _audit(self, action, instance, before=None):
-        AuditLog.objects.create(
+        record_audit(
             user=self.request.user,
-            school_id=self.kwargs.get("school_pk"),
             action=action,
+            instance=instance,
             entity="UserSchoolMembership",
-            entity_id=str(instance.pk),
+            school=School.objects.filter(pk=self.kwargs.get("school_pk")).first(),
+            entity_repr=f"Accès de {_user_label(instance.user)}",
             before=before,
-            after={"user": instance.user_id, "role": instance.role, "is_active": instance.is_active},
+            after={
+                "utilisateur": _user_label(instance.user),
+                "role": role_label(instance.role) or instance.role,
+                "is_active": instance.is_active,
+            },
             ip=self.request.META.get("REMOTE_ADDR"),
         )
 
@@ -436,7 +443,11 @@ class SchoolMembershipViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         self._guard_target(instance.user, instance)
-        before = {"user": instance.user_id, "role": instance.role, "is_active": instance.is_active}
+        before = {
+            "utilisateur": _user_label(instance.user),
+            "role": role_label(instance.role) or instance.role,
+            "is_active": instance.is_active,
+        }
         self._audit("delete", instance, before=before)
         school = instance.school
         user = instance.user
@@ -561,13 +572,22 @@ class UserViewSet(viewsets.ModelViewSet):
             )
         return School.objects.get(pk=active_id)
 
-    def _audit(self, action_name, user, before=None):
-        AuditLog.objects.create(
+    def _audit(self, action_name, user, before=None, school=None):
+        if school is None:
+            school_id = resolve_active_school_id(self.request)
+            if school_id is None:
+                membership = user.school_memberships.filter(is_active=True).order_by(
+                    "-is_primary", "pk"
+                ).first()
+                school_id = membership.school_id if membership else None
+            school = School.objects.filter(pk=school_id).first() if school_id else None
+        record_audit(
             user=self.request.user,
-            school_id=resolve_active_school_id(self.request),
             action=action_name,
+            instance=user,
             entity="User",
-            entity_id=str(user.pk),
+            school=school,
+            entity_repr=_user_label(user),
             before=before,
             after={"role": user.role, "is_active": user.is_active},
             ip=self.request.META.get("REMOTE_ADDR"),
@@ -583,7 +603,7 @@ class UserViewSet(viewsets.ModelViewSet):
         user = serializer.save()
         if school is not None:
             _attach_membership(user, school, user.role, direction_id, cash_box_id)
-        self._audit("create", user)
+        self._audit("create", user, school=school)
         initial_password = getattr(user, "initial_password", None)
         send_notification(
             "access_updated",
@@ -772,7 +792,7 @@ class UserViewSet(viewsets.ModelViewSet):
         )
 
 
-class RoleDefinitionViewSet(viewsets.ModelViewSet):
+class RoleDefinitionViewSet(AuditMixin, viewsets.ModelViewSet):
     """GET/POST /roles/ — définitions globales des types d'utilisateurs.
 
     Lecture : tout utilisateur connecté. Écriture : administrateur de la
@@ -811,7 +831,7 @@ class RoleDefinitionViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError(
                 {"detail": "Ce rôle est attribué à des utilisateurs : réaffectez-les d'abord."}
             )
-        instance.delete()
+        super().perform_destroy(instance)
 
     @extend_schema(request=None, responses=RoleDefinitionSerializer)
     @action(detail=True, methods=["post"])
@@ -826,9 +846,16 @@ class RoleDefinitionViewSet(viewsets.ModelViewSet):
                 {"detail": "Seuls les rôles système ont des permissions par défaut."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        before = {"permissions": list(role.permissions or []), "is_active": role.is_active}
         role.permissions = sorted(spec["permissions"])
         role.is_active = True
         role.save(update_fields=["permissions", "is_active", "updated_at"])
+        record_audit(
+            user=request.user, action="role_reset", instance=role, entity="RoleDefinition",
+            entity_id=role.code, before=before,
+            after={"permissions": role.permissions, "is_active": True},
+            ip=request.META.get("REMOTE_ADDR"),
+        )
         return Response(RoleDefinitionSerializer(role).data)
 
 
@@ -962,12 +989,14 @@ class SchoolRoleViewSet(viewsets.ViewSet):
             )
 
     def _audit(self, action_name, code, before, after):
-        AuditLog.objects.create(
+        name = (after or before or {}).get("name") or code
+        record_audit(
             user=self.request.user,
-            school_id=self._school_id(),
             action=action_name,
+            school=School.objects.filter(pk=self._school_id()).first(),
             entity="RoleDefinition",
             entity_id=code,
+            entity_repr=f"Rôle {name}",
             before=before,
             after=after,
             ip=self.request.META.get("REMOTE_ADDR"),
@@ -1120,7 +1149,7 @@ class FeatureViewSet(viewsets.ModelViewSet):
     permission_classes = [PlatformWriteOnly]
 
 
-class SchoolViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
+class SchoolViewSet(SchoolScopedViewSetMixin, AuditMixin, viewsets.ModelViewSet):
     """Établissements. Le promoteur modifie les informations et le logo
     (``school.edit``) ; création, suppression et configuration initiale sont
     réservées à l'administrateur."""
@@ -1176,9 +1205,9 @@ class SchoolViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             school.logo = serializer.validated_data["logo"]
         school.save(update_fields=["logo", "updated_at"])
-        AuditLog.objects.create(
-            user=request.user, school=school, action="update", entity="School",
-            entity_id=str(school.pk), after={"logo": school.logo.name if school.logo else None},
+        record_audit(
+            user=request.user, action="update", instance=school,
+            after={"logo": school.logo.name if school.logo else None},
             ip=request.META.get("REMOTE_ADDR"),
         )
         return Response(SchoolSerializer(school, context={"request": request}).data)
@@ -1279,6 +1308,17 @@ class SchoolViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
                     school=school,
                     message=f"Vous êtes désormais propriétaire de {school.name}.",
                 )
+            record_audit(
+                user=request.user,
+                action="setup",
+                instance=school,
+                after={
+                    "sections": [section.get("code") for section in sections],
+                    "proprietaire": str(owner) if owner else None,
+                    **directors_report,
+                },
+                ip=request.META.get("REMOTE_ADDR"),
+            )
         body = SchoolSerializer(school, context={"request": request}).data
         body.update(directors_report)
         return Response(body, status=status.HTTP_200_OK)
@@ -1442,8 +1482,44 @@ class SchoolYearViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Model
             }
         )
 
+    def perform_create(self, serializer):
+        """Création de l'année ; ``copy_fee_scales_from`` (id d'une année de
+        l'établissement, facultatif) copie aussi ses barèmes, dans la même
+        transaction : en cas d'erreur, rien n'est créé."""
+        source_id = self.request.data.get("copy_fee_scales_from")
+        if not source_id:
+            return super().perform_create(serializer)
+        if not has_permission(self.request, "fees.manage"):
+            raise PermissionDenied("Votre rôle ne permet pas de copier les barèmes.")
+        increase = _parse_increase(self.request.data.get("augmentation_pct"))
+        with transaction.atomic():
+            super().perform_create(serializer)
+            year = serializer.instance
+            from_year = SchoolYear.objects.filter(
+                pk=source_id, school_id=year.school_id
+            ).exclude(pk=year.pk).first()
+            if from_year is None:
+                raise serializers.ValidationError(
+                    {"copy_fee_scales_from": ["Année scolaire introuvable dans cet établissement."]}
+                )
+            _copy_fee_scales(from_year, year, increase, self.request)
+
+    @extend_schema(
+        request=inline_serializer(
+            name="CopyFeeScalesRequest",
+            fields={
+                "from_year": serializers.IntegerField(),
+                "augmentation_pct": serializers.DecimalField(
+                    max_digits=6, decimal_places=2, required=False
+                ),
+            },
+        ),
+        responses=OpenApiTypes.OBJECT,
+    )
     @action(detail=True, methods=["post"], url_path="copy-fee-scales")
     def copy_fee_scales(self, request, pk=None):
+        """POST /school-years/{id}/copy-fee-scales/ — copie les barèmes (et
+        échéances) d'une autre année, avec une augmentation facultative en %."""
         year = self.get_object()
         from_year_id = request.data.get("from_year")
         if not from_year_id:
@@ -1451,35 +1527,16 @@ class SchoolYearViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Model
                 {"from_year": ["Ce champ est requis."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        from fees.models import FeeScale
         from_year = SchoolYear.objects.filter(
             pk=from_year_id, school_id=year.school_id
-        ).first()
+        ).exclude(pk=year.pk).first()
         if not from_year:
             return Response(
                 {"from_year": ["Année scolaire introuvable."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        try:
-            increase = float(request.data.get("augmentation_pct", 0))
-        except (TypeError, ValueError):
-            return Response(
-                {"augmentation_pct": ["Pourcentage invalide."]},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        factor = 1 + increase / 100
-        copied = 0
-        for scale in FeeScale.objects.filter(school_year=from_year):
-            _, created = FeeScale.objects.get_or_create(
-                fee_item=scale.fee_item,
-                school_class=scale.school_class,
-                school_year=year,
-                defaults={
-                    "amount": scale.amount * factor,
-                    "currency": scale.currency,
-                },
-            )
-            copied += int(created)
+        increase = _parse_increase(request.data.get("augmentation_pct"))
+        copied = _copy_fee_scales(from_year, year, increase, request)
         return Response({"copied": copied, "school_year": year.pk})
 
     @action(detail=True, methods=["post"], url_path="generate-debts")
@@ -1493,6 +1550,88 @@ class SchoolYearViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Model
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response({"created": created, "school_year": year.id})
+
+
+def _parse_increase(value):
+    """Pourcentage d'augmentation (Decimal) ; vide = 0."""
+    from decimal import Decimal, InvalidOperation
+
+    if value in (None, ""):
+        return Decimal("0")
+    try:
+        increase = Decimal(str(value).replace(",", "."))
+    except InvalidOperation:
+        raise serializers.ValidationError({"augmentation_pct": ["Pourcentage invalide."]})
+    if not increase.is_finite() or increase <= Decimal("-100"):
+        raise serializers.ValidationError({"augmentation_pct": ["Pourcentage invalide."]})
+    return increase
+
+
+def _shift_year(day, years):
+    try:
+        return day.replace(year=day.year + years)
+    except ValueError:  # 29 février
+        return day.replace(year=day.year + years, day=28)
+
+
+def _copy_fee_scales(from_year, year, increase, request):
+    """Copie les barèmes (et leurs échéances) de ``from_year`` vers ``year``.
+
+    Les montants sont des Decimal arrondis au centime ; l'écart d'arrondi des
+    échéances est reporté sur la dernière. Les barèmes déjà présents dans
+    l'année cible sont conservés. Tout ou rien.
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+
+    from fees.models import FeeScale, Installment
+
+    cents = Decimal("0.01")
+    factor = Decimal("1") + increase / Decimal("100")
+    years = year.start_date.year - from_year.start_date.year
+    copied = 0
+    with transaction.atomic():
+        for scale in FeeScale.objects.filter(school_year=from_year).prefetch_related(
+            "installments"
+        ):
+            amount = (scale.amount * factor).quantize(cents, rounding=ROUND_HALF_UP)
+            new_scale, created = FeeScale.objects.get_or_create(
+                fee_item=scale.fee_item,
+                school_class=scale.school_class,
+                school_year=year,
+                defaults={"amount": amount, "currency": scale.currency},
+            )
+            if not created:
+                continue
+            copied += 1
+            installments = list(scale.installments.all())
+            values = [
+                (item.amount * factor).quantize(cents, rounding=ROUND_HALF_UP)
+                for item in installments
+            ]
+            if installments and sum(item.amount for item in installments) == scale.amount:
+                values[-1] += amount - sum(values)
+            Installment.objects.bulk_create(
+                Installment(
+                    fee_scale=new_scale,
+                    rank=item.rank,
+                    due_date=_shift_year(item.due_date, years),
+                    amount=value,
+                )
+                for item, value in zip(installments, values)
+            )
+        record_audit(
+            user=request.user,
+            action="copy_fee_scales",
+            instance=year,
+            after={
+                "depuis": from_year.name,
+                "vers": year.name,
+                "augmentation_pct": str(increase),
+                "baremes_copies": copied,
+            },
+            ip=request.META.get("REMOTE_ADDR"),
+        )
+    return copied
 
 
 class SubscriptionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.ModelViewSet):
@@ -1533,13 +1672,7 @@ class SubscriptionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mod
             )
         months = BILLING_CYCLE_MONTHS.get(subscription.billing_cycle, 12) * periods
         end = subscription.end_date
-        month_index = end.month - 1 + months
-        year = end.year + month_index // 12
-        month = month_index % 12 + 1
-        import calendar
-
-        day = min(end.day, calendar.monthrange(year, month)[1])
-        subscription.end_date = end.replace(year=year, month=month, day=day)
+        subscription.end_date = add_months(end, months)
         if subscription.end_date <= end:
             subscription.end_date = end + timedelta(days=30 * months)
         subscription.status = Subscription.Status.ACTIVE
@@ -1547,7 +1680,7 @@ class SubscriptionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mod
         return Response(SubscriptionSerializer(subscription).data)
 
 
-class SchoolSettingsViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
+class SchoolSettingsViewSet(SchoolScopedViewSetMixin, AuditMixin, viewsets.ModelViewSet):
     """Paramètres généraux : réservés au promoteur (``settings.manage``)."""
 
     permission_scope = "settings"
@@ -1560,13 +1693,16 @@ class SchoolSettingsViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = SchoolSettingsSerializer
     filterset_fields = ["school"]
 
+    # Enregistrement des règles : tout ou rien (paramètres, répartition et journal).
     def perform_create(self, serializer):
-        instance = serializer.save()
-        _sync_revenue_split(instance, self.request.user)
+        with transaction.atomic():
+            instance = super().perform_create(serializer)
+            _sync_revenue_split(instance, self.request.user)
 
     def perform_update(self, serializer):
-        instance = serializer.save()
-        _sync_revenue_split(instance, self.request.user)
+        with transaction.atomic():
+            instance = super().perform_update(serializer)
+            _sync_revenue_split(instance, self.request.user)
 
     @extend_schema(responses=SchoolSettingsSerializer)
     @action(detail=False, methods=["get"])
@@ -1583,19 +1719,31 @@ def _sync_revenue_split(settings_row, actor):
     from treasury.services import default_school_fee_rule
 
     rule = default_school_fee_rule(settings_row.school)
+    before = {
+        line.bucket: line.percent for line in rule.lines.all()
+    }
+    changed = False
     for bucket, percent in (
         (AllocationRuleLine.Bucket.PERSONNEL, settings_row.revenue_split_personnel),
         (AllocationRuleLine.Bucket.OPERATIONS, settings_row.revenue_split_operations),
     ):
+        if before.get(bucket) == percent:
+            continue
+        changed = True
         AllocationRuleLine.objects.update_or_create(
             rule=rule, bucket=bucket, defaults={"percent": percent}
         )
-    AuditLog.objects.create(
+    if not changed:
+        return
+    record_audit(
         user=actor,
-        school=settings_row.school,
         action="update",
-        entity="AllocationRule",
-        entity_id=str(rule.pk),
+        instance=rule,
+        school=settings_row.school,
+        before={
+            "personnel": str(before.get(AllocationRuleLine.Bucket.PERSONNEL, "")),
+            "operations": str(before.get(AllocationRuleLine.Bucket.OPERATIONS, "")),
+        },
         after={
             "personnel": str(settings_row.revenue_split_personnel),
             "operations": str(settings_row.revenue_split_operations),
@@ -1684,6 +1832,7 @@ class PlatformSchoolOwnerView(PlatformAPIView):
         if owner_id is None:
             school.owner = None
             school.save(update_fields=["owner", "updated_at"])
+            _audit_owner_change(request, school, previous_owner, None)
             if previous_owner:
                 send_notification(
                     "owner_unassigned",
@@ -1714,6 +1863,7 @@ class PlatformSchoolOwnerView(PlatformAPIView):
                     "is_active": True,
                 },
             )
+            _audit_owner_change(request, school, previous_owner, owner)
         if previous_owner and previous_owner.pk != owner.pk:
             send_notification(
                 "owner_unassigned",
@@ -1740,6 +1890,7 @@ class PlatformSchoolOwnerView(PlatformAPIView):
         previous_owner = school.owner
         school.owner = None
         school.save(update_fields=["owner", "updated_at"])
+        _audit_owner_change(request, school, previous_owner, None)
         if previous_owner:
             send_notification(
                 "owner_unassigned",
@@ -1748,6 +1899,24 @@ class PlatformSchoolOwnerView(PlatformAPIView):
                 message=f"La propriété de {school.name} vous a été retirée.",
             )
         return Response(SchoolSerializer(school).data)
+
+
+def _user_label(user):
+    if user is None:
+        return None
+    full_name = user.get_full_name()
+    return f"{full_name} ({user.username})" if full_name else user.username
+
+
+def _audit_owner_change(request, school, previous_owner, owner):
+    record_audit(
+        user=request.user,
+        action="owner_change",
+        instance=school,
+        before={"proprietaire": _user_label(previous_owner)},
+        after={"proprietaire": _user_label(owner)},
+        ip=request.META.get("REMOTE_ADDR"),
+    )
 
 
 class PlatformSchoolToggleView(PlatformAPIView):
@@ -1763,6 +1932,13 @@ class PlatformSchoolToggleView(PlatformAPIView):
             raise PermissionDenied("Établissement introuvable.")
         school.is_active = self.action_name == "activate"
         school.save(update_fields=["is_active", "updated_at"])
+        record_audit(
+            user=request.user,
+            action=self.action_name,
+            instance=school,
+            after={"is_active": school.is_active},
+            ip=request.META.get("REMOTE_ADDR"),
+        )
         return Response(SchoolSerializer(school).data)
 
 
@@ -1827,6 +2003,15 @@ class PlatformPromoterCreateView(PlatformAPIView):
         if school is None:
             raise PermissionDenied("Établissement introuvable.")
         user, password = _create_promoter(school, request.data)
+        record_audit(
+            user=request.user,
+            action="create",
+            instance=user,
+            school=school,
+            entity_repr=f"Promoteur {_user_label(user)}",
+            after={"username": user.username, "email": user.email, "role": user.role},
+            ip=request.META.get("REMOTE_ADDR"),
+        )
         return Response(
             {
                 "user": UserSerializer(user).data,

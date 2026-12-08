@@ -76,31 +76,79 @@ def _jsonable(value):
     return str(value)
 
 
-class CreatedByMixin:
-    """Renseigne created_by avec l'utilisateur de la requête à la création."""
+# Relations suivies pour retrouver l'établissement d'un objet audité.
+_AUDIT_SCHOOL_RELATIONS = (
+    "direction", "school_class", "school_year", "fee_scale", "fee_item", "student",
+    "cash_box", "payslip", "session", "line", "rule", "staff", "source",
+)
 
-    def get_permissions(self):
-        return [*super().get_permissions(), RolePermission()]
+
+def audit_school(instance, depth=3):
+    """Établissement d'un objet (lui-même pour une école), ou None."""
+    if instance is None or depth < 0:
+        return None
+    if instance._meta.label == "saas.School":
+        return instance
+    if hasattr(instance, "school_id"):
+        return getattr(instance, "school", None) if instance.school_id else None
+    for relation in _AUDIT_SCHOOL_RELATIONS:
+        try:
+            related = getattr(instance, relation, None)
+        except Exception:  # relation absente ou objet supprimé
+            related = None
+        if related is not None and hasattr(related, "_meta"):
+            school = audit_school(related, depth - 1)
+            if school is not None:
+                return school
+    return None
+
+
+def _repr(instance):
+    try:
+        return str(instance)[:255]
+    except Exception:
+        return ""
+
+
+def record_audit(
+    *, user, action, instance=None, school=None, entity=None, entity_id=None,
+    before=None, after=None, ip=None, entity_repr=None,
+):
+    """Écrit une entrée du journal d'audit (lisible : libellé de l'objet inclus)."""
+    if instance is not None:
+        entity = entity or instance.__class__.__name__
+        entity_id = entity_id if entity_id is not None else instance.pk
+        entity_repr = entity_repr if entity_repr is not None else _repr(instance)
+        if school is None:
+            school = audit_school(instance)
+    return AuditLog.objects.create(
+        user=user if user is not None and getattr(user, "is_authenticated", False) else None,
+        school=school,
+        action=action,
+        entity=entity or "",
+        entity_id=str(entity_id if entity_id is not None else ""),
+        entity_repr=(entity_repr or "")[:255],
+        before=_jsonable(before),
+        after=_jsonable(after),
+        ip=ip,
+    )
+
+
+class AuditMixin:
+    """Journalise création, modification et suppression (avant / après)."""
 
     def _audit_school(self, instance):
-        if hasattr(instance, "school_id"):
-            return getattr(instance, "school", None)
-        for relation in ("student", "school_class", "school_year", "cash_box", "payslip"):
-            related = getattr(instance, relation, None)
-            if related is not None and hasattr(related, "school"):
-                return related.school
-        return None
+        return audit_school(instance)
 
     def _audit(self, action, instance, before=None):
         request = self.request
-        AuditLog.objects.create(
-            user=request.user if request.user.is_authenticated else None,
-            school=self._audit_school(instance),
+        return record_audit(
+            user=request.user,
             action=action,
-            entity=instance.__class__.__name__,
-            entity_id=str(instance.pk),
-            before=_jsonable(before),
-            after=_jsonable(model_to_dict(instance)),
+            instance=instance,
+            school=self._audit_school(instance),
+            before=before,
+            after=model_to_dict(instance),
             ip=request.META.get("REMOTE_ADDR"),
         )
 
@@ -111,17 +159,26 @@ class CreatedByMixin:
         else:
             instance = serializer.save()
         self._audit("create", instance)
+        return instance
 
     def perform_update(self, serializer):
-        instance = self.get_object()
-        before = model_to_dict(instance)
+        before = model_to_dict(serializer.instance)
         updated = serializer.save()
         self._audit("update", updated, before=before)
+        return updated
 
     def perform_destroy(self, instance):
         before = model_to_dict(instance)
         self._audit("delete", instance, before=before)
         instance.delete()
+
+
+class CreatedByMixin(AuditMixin):
+    """Renseigne created_by avec l'utilisateur de la requête à la création
+    (et journalise les écritures, voir ``AuditMixin``)."""
+
+    def get_permissions(self):
+        return [*super().get_permissions(), RolePermission()]
 
 
 def required_permissions(view, request):
@@ -370,7 +427,7 @@ class SchoolScopedViewSetMixin:
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     """Piste d'audit immuable, en lecture seule."""
 
-    queryset = AuditLog.objects.all()
+    queryset = AuditLog.objects.select_related("user", "school")
     serializer_class = AuditLogSerializer
     permission_classes = [permissions.IsAuthenticated]
     filterset_fields = ["action", "entity", "entity_id", "user"]

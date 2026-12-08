@@ -28,8 +28,11 @@ from core.tenancy import (
 )
 
 from .models import (
+    BILLING_CYCLE_MONTHS,
     OWNER_ROLES,
+    PAPER_DIMENSIONS_MM,
     Feature,
+    PaperSize,
     Plan,
     RoleDefinition,
     School,
@@ -37,6 +40,7 @@ from .models import (
     SchoolYear,
     Subscription,
     UserSchoolMembership,
+    add_months,
 )
 
 User = get_user_model()
@@ -889,6 +893,8 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     school_name = serializers.CharField(source="school.name", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+    # Facultative : vide = un cycle de facturation à partir du début.
+    end_date = serializers.DateField(required=False, allow_null=True)
 
     class Meta:
         model = Subscription
@@ -902,6 +908,16 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if end is None and start is not None:
+            # Fin non renseignée : fin du premier cycle de facturation
+            # (celui de l'abonnement, sinon celui du forfait, sinon annuel).
+            plan = attrs.get("plan", getattr(self.instance, "plan", None))
+            cycle = attrs.get("billing_cycle") or getattr(self.instance, "billing_cycle", None) or (
+                plan.billing_cycle if plan is not None else None
+            )
+            months = BILLING_CYCLE_MONTHS.get(cycle, 12)
+            end = add_months(start, months) - timedelta(days=1)
+            attrs["end_date"] = end
         if start and end and end < start:
             raise serializers.ValidationError(
                 {"end_date": "La date de fin doit être postérieure à la date de début."}
@@ -915,6 +931,10 @@ class SubscriptionSerializer(serializers.ModelSerializer):
 class SchoolSettingsSerializer(serializers.ModelSerializer):
     revenue_split_operations = serializers.DecimalField(
         max_digits=5, decimal_places=2, read_only=True
+    )
+    # Facultative sauf pour le format « Personnalisé » (déduite du format sinon).
+    paper_width_mm = serializers.DecimalField(
+        max_digits=6, decimal_places=2, required=False, allow_null=True
     )
 
     class Meta:
@@ -937,4 +957,36 @@ class SchoolSettingsSerializer(serializers.ModelSerializer):
         for field in ("outflow_approval_threshold_usd", "outflow_approval_threshold_cdf"):
             if attrs.get(field) is not None and attrs[field] < 0:
                 raise serializers.ValidationError({field: "Le seuil ne peut pas être négatif."})
+        self._validate_paper(attrs)
         return attrs
+
+    def _validate_paper(self, attrs):
+        """La largeur n'est exigée que pour le format « Personnalisé ».
+
+        Pour les formats standard, la largeur (et la hauteur des formats A4 /
+        A5) est déduite du format ; une valeur vide est acceptée.
+        """
+        size = attrs.get("paper_size", getattr(self.instance, "paper_size", None))
+        if size == PaperSize.CUSTOM:
+            width = attrs.get(
+                "paper_width_mm",
+                getattr(self.instance, "paper_width_mm", None),
+            )
+            if width is None or width <= 0:
+                raise serializers.ValidationError(
+                    {"paper_width_mm": "Indiquez la largeur du papier (en mm) pour un format personnalisé."}
+                )
+            height = attrs.get("paper_height_mm")
+            if height is not None and height <= 0:
+                raise serializers.ValidationError(
+                    {"paper_height_mm": "La hauteur du papier doit être positive."}
+                )
+            return
+        if size in PAPER_DIMENSIONS_MM:
+            width, height = PAPER_DIMENSIONS_MM[size]
+            if "paper_size" in attrs or attrs.get("paper_width_mm") is None:
+                attrs["paper_width_mm"] = width
+            if "paper_size" in attrs or "paper_height_mm" in attrs:
+                attrs["paper_height_mm"] = height
+        elif "paper_width_mm" in attrs and attrs["paper_width_mm"] is None:
+            attrs.pop("paper_width_mm")

@@ -7,7 +7,7 @@ un enregistrement sensible (ou demande une extourne / une remise) crée une
 """
 
 from django.apps import apps
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.forms.models import model_to_dict
 from django.utils import timezone
@@ -65,23 +65,58 @@ def approval_required(request, school):
     return settings_row.sensitive_actions_require_approval
 
 
-def create_request(request, *, school, action, instance, payload=None, reason=""):
-    approval = ApprovalRequest.objects.create(
-        school=school,
-        action=action,
+# Actions pour lesquelles une seule demande peut être en attente par objet
+# (contrainte unique_pending_approval_per_entity_action).
+SINGLE_PENDING_ACTIONS = (ApprovalRequest.Action.REVERSE, ApprovalRequest.Action.DELETE)
+
+
+def pending_request_for(instance, action):
+    """Demande en attente pour cet objet et cette action (ou None)."""
+    return ApprovalRequest.objects.filter(
         entity=entity_label(instance),
         entity_id=str(instance.pk),
-        entity_repr=str(instance)[:255],
-        payload=_jsonable(payload or {}),
-        reason=(reason or "")[:255],
-        requested_by=request.user,
-    )
+        action=action,
+        status=ApprovalRequest.Status.PENDING,
+    ).first()
+
+
+def create_request(request, *, school, action, instance, payload=None, reason=""):
+    """Crée la demande d'approbation.
+
+    Pour une extourne ou une suppression déjà demandée, renvoie la demande
+    en attente marquée ``already_pending`` (aucun doublon, aucun nouvel
+    e-mail) ; ``pending_response`` répond alors 409.
+    """
+    if action in SINGLE_PENDING_ACTIONS:
+        existing = pending_request_for(instance, action)
+        if existing is not None:
+            existing.already_pending = True
+            return existing
+    try:
+        with transaction.atomic():
+            approval = ApprovalRequest.objects.create(
+                school=school,
+                action=action,
+                entity=entity_label(instance),
+                entity_id=str(instance.pk),
+                entity_repr=str(instance)[:255],
+                payload=_jsonable(payload or {}),
+                reason=(reason or "")[:255],
+                requested_by=request.user,
+            )
+    except IntegrityError:  # demande simultanée : l'autre a gagné
+        existing = pending_request_for(instance, action)
+        if existing is None:
+            raise
+        existing.already_pending = True
+        return existing
     AuditLog.objects.create(
         user=request.user,
         school=school,
         action="approval_requested",
         entity=approval.entity,
         entity_id=approval.entity_id,
+        entity_repr=approval.entity_repr,
         after={"approval": approval.pk, "action": action, "payload": approval.payload},
         ip=request.META.get("REMOTE_ADDR"),
     )
@@ -101,6 +136,17 @@ def create_request(request, *, school, action, instance, payload=None, reason=""
 def pending_response(approval):
     from .serializers import ApprovalRequestSerializer
 
+    if getattr(approval, "already_pending", False):
+        return Response(
+            {
+                "detail": (
+                    f"Une demande ({approval.get_action_display().lower()}) est déjà en "
+                    "attente de validation par le promoteur pour cet enregistrement."
+                ),
+                "approval_request": ApprovalRequestSerializer(approval).data,
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
     return Response(
         {
             "detail": "Opération soumise à l'approbation du promoteur.",
@@ -180,7 +226,12 @@ def decide(approval, actor, approve, note="", ip=None):
         action=f"approval_{approval.status.lower()}",
         entity=approval.entity,
         entity_id=approval.entity_id,
-        after={"approval": approval.pk, "result": approval.result},
+        entity_repr=approval.entity_repr,
+        after={
+            "approval": approval.pk,
+            "action": approval.get_action_display(),
+            "result": approval.result,
+        },
         ip=ip,
     )
     if approval.requested_by:

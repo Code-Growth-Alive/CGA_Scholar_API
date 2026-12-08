@@ -16,7 +16,7 @@ from core.approvals import (
     register_executor,
 )
 from core.models import ApprovalRequest
-from core.views import CreatedByMixin, SchoolScopedViewSetMixin
+from core.views import AuditMixin, CreatedByMixin, SchoolScopedViewSetMixin
 
 from .models import FeeItem, FeeScale, Installment, StudentDebt
 from .serializers import (
@@ -110,7 +110,9 @@ class FeeItemViewSet(
         return Response(FeeScaleSerializer(scales, many=True).data)
 
 
-class FeeScaleViewSet(ApprovalRequiredMixin, SchoolScopedViewSetMixin, viewsets.ModelViewSet):
+class FeeScaleViewSet(
+    ApprovalRequiredMixin, SchoolScopedViewSetMixin, AuditMixin, viewsets.ModelViewSet
+):
     """Barèmes. Créer ou modifier un barème génère les dettes des élèves inscrits."""
 
     permission_scope = "fees"
@@ -124,15 +126,17 @@ class FeeScaleViewSet(ApprovalRequiredMixin, SchoolScopedViewSetMixin, viewsets.
     filterset_fields = ["fee_item", "school_class", "school_year", "currency"]
 
     def perform_create(self, serializer):
-        scale = serializer.save()
-        generate_debts_for_scale(scale)
+        with transaction.atomic():
+            scale = super().perform_create(serializer)
+            generate_debts_for_scale(scale)
 
     def perform_update(self, serializer):
-        scale = serializer.save()
-        generate_debts_for_scale(scale)
+        with transaction.atomic():
+            scale = super().perform_update(serializer)
+            generate_debts_for_scale(scale)
 
 
-class InstallmentViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
+class InstallmentViewSet(SchoolScopedViewSetMixin, AuditMixin, viewsets.ModelViewSet):
     permission_scope = "fees"
     school_lookup = "fee_scale__school_year__school"
     queryset = Installment.objects.all().select_related("fee_scale")
@@ -174,14 +178,14 @@ class StudentDebtViewSet(
                 Transaction.objects.filter(
                     student_id=OuterRef("student_id"),
                     fee_item_id=OuterRef("fee_item_id"),
-                    currency=OuterRef("currency"),
+                    applied_currency=OuterRef("currency"),
                     type=Transaction.Type.STUDENT_PAYMENT,
                     status=Transaction.Status.POSTED,
                     date__gte=OuterRef("school_year__start_date"),
                     date__lte=OuterRef("school_year__end_date"),
                 )
                 .values("student_id")
-                .annotate(total=Sum("amount"))
+                .annotate(total=Sum("applied_amount"))
                 .values("total")[:1]
             )
             money = DecimalField(max_digits=14, decimal_places=2)

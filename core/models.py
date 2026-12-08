@@ -67,6 +67,10 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=50)
     entity = models.CharField(max_length=100)
     entity_id = models.CharField(max_length=50)
+    entity_repr = models.CharField(
+        max_length=255, blank=True, default="",
+        help_text="Libellé lisible de l'objet au moment de l'opération.",
+    )
     before = models.JSONField(null=True, blank=True)
     after = models.JSONField(null=True, blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
@@ -171,6 +175,15 @@ class ApprovalRequest(models.Model):
         verbose_name = "demande d'approbation"
         verbose_name_plural = "demandes d'approbation"
         indexes = [models.Index(fields=["school", "status"])]
+        constraints = [
+            # Une seule demande d'extourne / de suppression en attente par pièce
+            # (un 2e envoi, même simultané, est refusé par la base).
+            models.UniqueConstraint(
+                fields=["entity", "entity_id", "action"],
+                condition=models.Q(status="PENDING", action__in=["reverse", "delete"]),
+                name="unique_pending_approval_per_entity_action",
+            )
+        ]
 
     def __str__(self):
         return f"{self.get_action_display()} {self.entity}#{self.entity_id} ({self.status})"

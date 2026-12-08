@@ -95,6 +95,7 @@ def apply_discount(debt, amount, reason, actor):
 
     if not reason:
         raise serializers.ValidationError({"discount_reason": ["Un motif est requis."]})
+    previous_amount, previous_reason = debt.discount_amount, debt.discount_reason
     if amount is not None:
         try:
             value = Decimal(str(amount))
@@ -105,7 +106,26 @@ def apply_discount(debt, amount, reason, actor):
                 {"discount_amount": ["La remise doit être comprise entre 0 et le montant dû."]}
             )
         debt.discount_amount = value
+    before = {
+        "discount_amount": str(previous_amount),
+        "discount_reason": previous_reason,
+    }
     debt.discount_reason = reason
     debt.discount_approved_by = actor
     debt.save()
+    from core.views import record_audit
+
+    record_audit(
+        user=actor,
+        action="discount",
+        instance=debt,
+        school=debt.school_year.school,
+        before=before,
+        after={
+            "discount_amount": str(debt.discount_amount),
+            "discount_reason": reason,
+            "net_due": str(debt.net_due),
+            "currency": debt.currency,
+        },
+    )
     return debt

@@ -26,6 +26,15 @@ class PaperSize(models.TextChoices):
     CUSTOM = "CUSTOM", "Personnalisé"
 
 
+# Dimensions (largeur, hauteur) en mm des formats standard ; hauteur None =
+# rouleau continu (tickets thermiques).
+PAPER_DIMENSIONS_MM = {
+    PaperSize.A4: (Decimal("210"), Decimal("297")),
+    PaperSize.A5: (Decimal("148"), Decimal("210")),
+    PaperSize.THERMAL_58: (Decimal("58"), None),
+    PaperSize.THERMAL_80: (Decimal("80"), None),
+}
+
 class Sex(models.TextChoices):
     MALE = "male", "Masculin"
     FEMALE = "female", "Féminin"
@@ -42,6 +51,16 @@ BILLING_CYCLE_MONTHS = {
     BillingCycle.QUARTERLY: 3,
     BillingCycle.YEARLY: 12,
 }
+
+
+def add_months(day, months):
+    """Ajoute ``months`` mois à une date (jour ramené à la fin du mois si besoin)."""
+    import calendar
+
+    month_index = day.month - 1 + months
+    year = day.year + month_index // 12
+    month = month_index % 12 + 1
+    return day.replace(year=year, month=month, day=min(day.day, calendar.monthrange(year, month)[1]))
 
 
 class Plan(models.Model):

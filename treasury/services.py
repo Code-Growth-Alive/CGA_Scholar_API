@@ -38,12 +38,17 @@ def split_amount(amount, percents):
 
 
 def _audit(actor, school, action, entity, entity_id, after):
+    entity_repr = ""
+    if entity == "Transaction":
+        tx = Transaction.objects.filter(pk=entity_id).only("number", "type", "amount", "currency").first()
+        entity_repr = str(tx) if tx else ""
     AuditLog.objects.create(
         user=actor,
         school=school,
         action=action,
         entity=entity,
         entity_id=str(entity_id),
+        entity_repr=entity_repr[:255],
         after=after,
     )
 

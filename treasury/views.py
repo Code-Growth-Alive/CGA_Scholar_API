@@ -2,7 +2,8 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction as db_transaction
-from django.db.models import Q, Sum
+from django.db.models import CharField, OuterRef, Q, Subquery, Sum
+from django.db.models.functions import Cast
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -22,6 +23,7 @@ from core.models import ApprovalRequest
 from core.notifications import send_notification
 from core.rbac import has_permission, request_permissions, scoped_cash_box_id
 from core.views import (
+    AuditMixin,
     CreatedByMixin,
     RolePermission,
     SchoolScopedViewSetMixin,
@@ -98,7 +100,7 @@ def visible_transaction_types(request):
     return types
 
 
-class CashBoxViewSet(SchoolScopedViewSetMixin, viewsets.ModelViewSet):
+class CashBoxViewSet(SchoolScopedViewSetMixin, AuditMixin, viewsets.ModelViewSet):
     permission_scope = "cashboxes"
     action_permissions = {"journal": TRANSACTION_READ}
     direction_lookup = "direction"
@@ -269,7 +271,13 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
             queryset = queryset.filter(type__in=Transaction.INFLOW_TYPES)
         elif flow in ("out", "outflow", "sorties"):
             queryset = queryset.filter(type__in=OUTFLOW_TYPES)
-        return queryset.distinct()
+        pending_reversal = ApprovalRequest.objects.filter(
+            entity="treasury.Transaction",
+            entity_id=Cast(OuterRef("pk"), CharField()),
+            action=ApprovalRequest.Action.REVERSE,
+            status=ApprovalRequest.Status.PENDING,
+        ).values("pk")[:1]
+        return queryset.distinct().annotate(pending_reversal_id=Subquery(pending_reversal))
 
     def create(self, request, *args, **kwargs):
         key = request.data.get("idempotency_key") or request.headers.get("Idempotency-Key")
@@ -569,14 +577,6 @@ class TransactionViewSet(SchoolScopedViewSetMixin, CreatedByMixin, viewsets.Mode
         ):
             raise PermissionDenied("Votre rôle ne permet pas d'extourner cette opération.")
         if approval_required(request, original.school):
-            already = ApprovalRequest.objects.filter(
-                entity="treasury.Transaction",
-                entity_id=str(original.pk),
-                action=ApprovalRequest.Action.REVERSE,
-                status=ApprovalRequest.Status.PENDING,
-            ).first()
-            if already:
-                return pending_response(already)
             approval = create_request(
                 request,
                 school=original.school,

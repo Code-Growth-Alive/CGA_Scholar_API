@@ -8,10 +8,13 @@ from .tests_roles import RoleTestBase
 REFERENCE_ENDPOINTS = (
     "/api/directions/",
     "/api/school-years/",
+    "/api/classes/",
+)
+# Données de référence financières : réservées aux rôles financiers.
+FINANCE_REFERENCE_ENDPOINTS = (
     "/api/exchange-rates/",
     "/api/expense-categories/",
     "/api/fee-items/",
-    "/api/classes/",
 )
 
 
@@ -30,17 +33,35 @@ class ReferenceDataAccessTests(RoleTestBase):
             # sans établissement explicite (une seule affiliation)
             self.assertEqual(self.as_user(user).get("/api/school-years/").status_code, 200)
 
+    def test_finance_reference_data_is_reserved_to_finance_roles(self):
+        """Le directeur, le proviseur et les enseignants ne voient rien des finances."""
+        teacher = self._member("ens", None)
+        for user in (self.directeur, self.proviseur, teacher):
+            client = self.as_user(user)
+            for path in FINANCE_REFERENCE_ENDPOINTS:
+                resp = client.get(path, HTTP_X_SCHOOL_ID=str(self.school.id))
+                self.assertEqual(resp.status_code, 403, f"{user.username} {path}")
+        for user in (self.promoter, self.cashier, self.accountant):
+            client = self.as_user(user)
+            for path in FINANCE_REFERENCE_ENDPOINTS:
+                resp = client.get(path, HTTP_X_SCHOOL_ID=str(self.school.id))
+                self.assertEqual(resp.status_code, 200, f"{user.username} {path} {resp.content}")
+
     def test_reference_permissions_listed_in_me(self):
         perms = self.as_user(self.directeur).get("/api/me/").data["permissions"]
-        for code in ("directions.view", "school_years.view", "exchange_rates.view",
-                     "expense_categories.view", "fees.view"):
+        for code in ("directions.view", "school_years.view", "classes.view"):
             self.assertIn(code, perms)
+        for code in perms:
+            self.assertFalse(
+                code.startswith(("fees.", "debts.", "exchange_rates.", "expense_categories.",
+                                 "cashboxes.", "finance.", "transactions.", "payroll.")),
+                f"permission financière accordée au directeur : {code}",
+            )
 
     def test_reference_access_is_read_only(self):
         resp = self.as_user(self.directeur).post(
-            "/api/exchange-rates/",
-            {"school": self.school.id, "from_currency": "USD", "to_currency": "CDF",
-             "rate": "2800", "date": "2026-09-01"},
+            "/api/directions/",
+            {"school": self.school.id, "code": "X", "name": "X"},
             format="json",
         )
         self.assertEqual(resp.status_code, 403)

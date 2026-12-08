@@ -146,10 +146,10 @@ class StudentDebt(TimeStampedModel):
                 school_id=self.student.school_id,
                 type=Transaction.Type.STUDENT_PAYMENT,
                 status=Transaction.Status.POSTED,
-                currency=self.currency,
+                applied_currency=self.currency,
                 date__lte=self.school_year.end_date,
                 date__gte=self.school_year.start_date,
-            ).aggregate(total=models.Sum("amount"))["total"]
+            ).aggregate(total=models.Sum("applied_amount"))["total"]
             or Decimal("0.00")
         )
 

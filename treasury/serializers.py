@@ -71,20 +71,41 @@ class TransactionSerializer(serializers.ModelSerializer):
     def get_flow(self, obj) -> str:
         return "out" if obj.is_outflow else "in"
 
+    pending_reversal = serializers.SerializerMethodField(
+        help_text="Identifiant de la demande d'extourne en attente (null si aucune)."
+    )
+
+    def get_pending_reversal(self, obj) -> int | None:
+        if hasattr(obj, "pending_reversal_id"):  # annoté par TransactionViewSet
+            return obj.pending_reversal_id
+        from core.models import ApprovalRequest
+
+        return (
+            ApprovalRequest.objects.filter(
+                entity="treasury.Transaction",
+                entity_id=str(obj.pk),
+                action=ApprovalRequest.Action.REVERSE,
+                status=ApprovalRequest.Status.PENDING,
+            )
+            .values_list("pk", flat=True)
+            .first()
+        )
+
     class Meta:
         model = Transaction
         fields = [
             "id", "school", "cash_box", "type", "type_display", "flow", "number",
-            "date", "amount", "signed_amount", "currency", "exchange_rate", "method", "reference",
+            "date", "amount", "signed_amount", "currency", "exchange_rate",
+            "applied_amount", "applied_currency", "applied_rate", "method", "reference",
             "reason", "counterparty", "student", "fee_item", "category",
             "payroll_ref", "allocation_bucket", "status", "status_display",
-            "reversal_of", "idempotency_key",
+            "reversal_of", "pending_reversal", "idempotency_key",
             "approved_by", "disbursed_by", "disbursed_at", "posted_at",
             "created_at", "updated_at",
         ]
         read_only_fields = [
             "number", "status", "approved_by", "disbursed_by", "disbursed_at",
-            "reversal_of", "posted_at",
+            "reversal_of", "posted_at", "applied_amount", "applied_currency", "applied_rate",
         ]
 
 

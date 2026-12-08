@@ -129,6 +129,20 @@ class Transaction(SchoolScopedModel):
         ExchangeRate, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="transactions",
     )
+    # Imputation d'un paiement d'élève sur sa dette : montant converti dans
+    # la devise de la dette, au taux appliqué (figé au moment de l'encaissement).
+    applied_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text="Montant imputé sur la dette, dans la devise de la dette.",
+    )
+    applied_currency = models.CharField(
+        max_length=3, choices=CURRENCY_CHOICES, null=True, blank=True,
+        help_text="Devise de la dette sur laquelle le paiement est imputé.",
+    )
+    applied_rate = models.DecimalField(
+        max_digits=14, decimal_places=6, null=True, blank=True,
+        help_text="Taux appliqué : 1 unité de la devise payée = applied_rate unités de la dette.",
+    )
     method = models.CharField(
         max_length=15, choices=Method.choices, default=Method.CASH
     )
@@ -266,11 +280,78 @@ class Transaction(SchoolScopedModel):
             ("student", self.student),
             ("fee_item", self.fee_item),
             ("category", self.category),
+            ("exchange_rate", self.exchange_rate),
         ):
             if related is not None and getattr(related, "school_id", None) != self.school_id:
                 raise ValidationError(
                     f"Incompatibilité d'établissement : {field} n'appartient pas à cette école."
                 )
+
+    def _rate_between(self, source, target):
+        """(taux, ligne de taux) pour convertir ``source`` → ``target`` à la date de l'opération.
+
+        Utilise le taux choisi sur l'opération s'il porte sur ces devises,
+        sinon le dernier taux de l'école à cette date (direct ou inverse).
+        """
+        candidates = []
+        if self.exchange_rate_id:
+            candidates.append(self.exchange_rate)
+        else:
+            rates = ExchangeRate.objects.filter(school_id=self.school_id, date__lte=self.date)
+            for src, tgt in ((source, target), (target, source)):
+                row = (
+                    rates.filter(source_currency=src, target_currency=tgt)
+                    .order_by("-date", "-id")
+                    .first()
+                )
+                if row is not None:
+                    candidates.append(row)
+            candidates.sort(key=lambda row: (row.date, row.id), reverse=True)
+        for row in candidates:
+            if not row.rate or row.rate <= 0:
+                continue
+            if (row.source_currency, row.target_currency) == (source, target):
+                return Decimal(row.rate), row
+            if (row.source_currency, row.target_currency) == (target, source):
+                return Decimal("1") / Decimal(row.rate), row
+        return None, None
+
+    def _apply_to_debt(self):
+        """Renseigne le montant imputé sur la dette (conversion de devise si besoin)."""
+        if self.type != self.Type.STUDENT_PAYMENT or self.applied_amount is not None:
+            return
+        debt_currency = self.currency
+        if self.student_id and self.fee_item_id:
+            from fees.models import StudentDebt
+
+            debt = (
+                StudentDebt.objects.filter(
+                    student_id=self.student_id,
+                    fee_item_id=self.fee_item_id,
+                    school_year__start_date__lte=self.date,
+                    school_year__end_date__gte=self.date,
+                )
+                .only("currency")
+                .first()
+            )
+            if debt is not None:
+                debt_currency = debt.currency
+        if debt_currency == self.currency:
+            self.applied_amount = self.amount
+            self.applied_currency = self.currency
+            self.applied_rate = None
+            return
+        rate, row = self._rate_between(self.currency, debt_currency)
+        if rate is None:
+            raise ValidationError(
+                f"Aucun taux de change {self.currency}→{debt_currency} n'est défini à la date "
+                f"du {self.date:%d/%m/%Y} : impossible d'imputer ce paiement sur la dette "
+                f"en {debt_currency}. Enregistrez d'abord le taux du jour."
+            )
+        self.exchange_rate = row
+        self.applied_rate = rate.quantize(Decimal("0.000001"))
+        self.applied_amount = (Decimal(self.amount) * rate).quantize(Decimal("0.01"))
+        self.applied_currency = debt_currency
 
     def save(self, *args, **kwargs):
         if self.pk:
@@ -283,6 +364,13 @@ class Transaction(SchoolScopedModel):
             raise ValidationError("Un extourne nécessite un motif.")
         self._check_direction_scope()
         self._check_school_scope()
+        self._apply_to_debt()
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and self.applied_amount is not None:
+            kwargs["update_fields"] = {
+                *update_fields, "applied_amount", "applied_currency", "applied_rate",
+                "exchange_rate",
+            }
         super().save(*args, **kwargs)
 
     def clean(self):
