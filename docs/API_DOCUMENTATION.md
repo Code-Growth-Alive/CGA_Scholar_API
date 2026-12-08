@@ -8,16 +8,16 @@ sont en français.
 
 ## Accès à la documentation et environnements
 
-L'API déployée est hébergée sur `api.codegrowthalive.com`. Son préfixe est
+L'API déployée est hébergée sur `api.b-shule.com`. Son préfixe est
 `/api` ; utiliser HTTPS pour toutes les requêtes.
 
 | Ressource | Production | Développement local |
 |---|---|---|
-| Racine du serveur | `https://api.codegrowthalive.com/` (page d'accueil : logos, version, liens) | `http://localhost:8000/` |
-| API | `https://api.codegrowthalive.com/api/` | `http://localhost:8000/api/` |
-| Schéma OpenAPI JSON | `https://api.codegrowthalive.com/api/schema/` | `http://localhost:8000/api/schema/` |
-| Swagger UI | `https://api.codegrowthalive.com/api/docs/` | `http://localhost:8000/api/docs/` |
-| ReDoc | `https://api.codegrowthalive.com/api/redoc/` | `http://localhost:8000/api/redoc/` |
+| Racine du serveur | `https://api.b-shule.com/` (page d'accueil : logos, version, liens) | `http://localhost:8000/` |
+| API | `https://api.b-shule.com/api/` | `http://localhost:8000/api/` |
+| Schéma OpenAPI JSON | `https://api.b-shule.com/api/schema/` | `http://localhost:8000/api/schema/` |
+| Swagger UI | `https://api.b-shule.com/api/docs/` | `http://localhost:8000/api/docs/` |
+| ReDoc | `https://api.b-shule.com/api/redoc/` | `http://localhost:8000/api/redoc/` |
 
 Il n'y a pas d'interface d'administration Django : toute l'administration
 (comptes, rôles et permissions, établissements, forfaits, abonnements) se fait
@@ -28,7 +28,7 @@ l'hôte à chaque route :
 
 ```bash
 # Production
-export API_BASE_URL="https://api.codegrowthalive.com/api"
+export API_BASE_URL="https://api.b-shule.com/api"
 
 # Développement local : remplacer la valeur précédente
 # export API_BASE_URL="http://localhost:8000/api"
@@ -63,15 +63,15 @@ curl -X POST "$API_BASE_URL/auth/login/" \
 
 | Opération | Méthode et route | URL de production | Accès |
 |---|---|---|---|
-| Inscription | `POST /api/auth/register/` | `https://api.codegrowthalive.com/api/auth/register/` | Public, limité en débit |
-| Alias d'inscription | `POST /api/auth/signup/` | `https://api.codegrowthalive.com/api/auth/signup/` | Public |
-| Connexion | `POST /api/auth/login/` | `https://api.codegrowthalive.com/api/auth/login/` | Public, limité en débit |
-| Renouvellement | `POST /api/auth/refresh/` | `https://api.codegrowthalive.com/api/auth/refresh/` | Avec un jeton `refresh` |
-| Vérification | `POST /api/auth/verify/` | `https://api.codegrowthalive.com/api/auth/verify/` | Jeton fourni dans le corps |
-| Déconnexion | `POST /api/auth/logout/` | `https://api.codegrowthalive.com/api/auth/logout/` | Authentifié ; révoque le jeton `refresh` fourni |
-| Changement de mot de passe | `POST /api/auth/change-password/` | `https://api.codegrowthalive.com/api/auth/change-password/` | Authentifié |
-| Demande de réinitialisation | `POST /api/auth/forgot-password/` | `https://api.codegrowthalive.com/api/auth/forgot-password/` | Public, réponse non révélatrice |
-| Confirmation de réinitialisation | `POST /api/auth/reset-password/` | `https://api.codegrowthalive.com/api/auth/reset-password/` | Public, avec `uid` et `token` |
+| Inscription | `POST /api/auth/register/` | `https://api.b-shule.com/api/auth/register/` | Public, limité en débit |
+| Alias d'inscription | `POST /api/auth/signup/` | `https://api.b-shule.com/api/auth/signup/` | Public |
+| Connexion | `POST /api/auth/login/` | `https://api.b-shule.com/api/auth/login/` | Public, limité en débit |
+| Renouvellement | `POST /api/auth/refresh/` | `https://api.b-shule.com/api/auth/refresh/` | Avec un jeton `refresh` |
+| Vérification | `POST /api/auth/verify/` | `https://api.b-shule.com/api/auth/verify/` | Jeton fourni dans le corps |
+| Déconnexion | `POST /api/auth/logout/` | `https://api.b-shule.com/api/auth/logout/` | Authentifié ; révoque le jeton `refresh` fourni |
+| Changement de mot de passe | `POST /api/auth/change-password/` | `https://api.b-shule.com/api/auth/change-password/` | Authentifié |
+| Demande de réinitialisation | `POST /api/auth/forgot-password/` | `https://api.b-shule.com/api/auth/forgot-password/` | Public, réponse non révélatrice |
+| Confirmation de réinitialisation | `POST /api/auth/reset-password/` | `https://api.b-shule.com/api/auth/reset-password/` | Public, avec `uid` et `token` |
 
 En développement, une réponse de réinitialisation peut inclure le jeton si
 `DEBUG=True`. Ne pas exposer cette configuration en production.
@@ -140,7 +140,7 @@ méthodes permises.
 | Trésorerie | `/cash-boxes/`, `/expense-categories/`, `/exchange-rates/`, `/transactions/`, `/attachments/`, `/cash-closures/` |
 | Affectations et rapports financiers | `/allocation-rules/`, `/allocations/`, `/finance/revenue-allocation/` |
 | Paie | `/salary-contracts/`, `/salary-advances/`, `/payslips/`, `/payslip-lines/` |
-| Audit | `/audit/` (lecture seule) |
+| Audit | `/audit/` (lecture seule ; champs lisibles `user_name`, `school_name`, `action_display`, `entity_display`, `entity_repr`, `summary`, `changes`) |
 | Synchronisation | `/sync/devices/`, `/sync/changes/`, `/sync/upload/`, `/sync/status/`, `/sync/batches/` |
 | Imports CSV | `/bulk/imports/`, `/bulk/imports/{id}/`, `/bulk/imports/{id}/commit/`, `/bulk/imports/{id}/rows/{row_number}/` |
 
@@ -149,12 +149,17 @@ Actions notables :
 - Présences : `POST /attendance/sessions/{id}/mark-all-present/`,
   `/validate/` et `/unlock/`.
 - Années scolaires : `POST /school-years/{id}/activate/`,
-  `/copy-fee-scales/` et `/generate-debts/` ; `GET /school-years/{id}/summary/`.
+  `/copy-fee-scales/` (`from_year`, `augmentation_pct` ; copie aussi les
+  échéances) et `/generate-debts/` ; `GET /school-years/{id}/summary/`.
+  `POST /school-years/` accepte `copy_fee_scales_from` pour créer l'année et
+  copier les barèmes en une seule opération (tout ou rien).
 - Établissements : `PATCH /schools/{id}/` (informations), `POST`/`DELETE
   /schools/{id}/logo/` (logo) ; `POST /schools/{id}/setup/` accepte une liste
   `directors` facultative et signale les directions sans directeur
   (`pending_directors`).
-- Paramètres : `GET /settings/current/`.
+- Paramètres : `GET /settings/current/`. `paper_width_mm` n'est exigée que
+  pour `paper_size = "CUSTOM"` ; pour les autres formats, elle est déduite
+  du format. L'enregistrement des règles est atomique (tout ou rien).
 - Comptes : `GET /users/pending/` ; `POST /users/{id}/approve/`,
   `/activate/`, `/deactivate/` et `/reset-password/`.
 - Rôles : `POST /roles/{code}/reset/` (définition globale) ;
@@ -173,7 +178,8 @@ Actions notables :
   et `/reverse/` ; `GET /transactions/?status=APPROVED` (sorties à décaisser) ;
   `GET /transactions/summary/` ; `GET /transactions/?flow=in|out`.
 - Taux de change : `GET /exchange-rates/current/`.
-- Abonnements : `POST /subscriptions/{id}/renew/`.
+- Abonnements : `POST /subscriptions/{id}/renew/`. `end_date` est
+  facultative à la création (fin du premier cycle de facturation).
 - Paie : `POST /payslips/{id}/approve/` (promoteur) et `/pay/` (percepteur,
   `finance.disburse`, sur sa caisse).
 - Caisses : `GET /cash-boxes/{id}/journal/`.
@@ -231,8 +237,10 @@ propres rôles (`/schools/{id}/roles/`) ; l'adaptation ne s'applique qu'à ses
 membres.
 
 Tout membre du personnel lit les données de référence de son établissement
-(sections, années scolaires, classes, taux de change, catégories de dépenses,
-rubriques et barèmes de frais), quel que soit son rôle.
+(établissement, sections, années scolaires, classes), quel que soit son rôle.
+Les données financières (taux de change, catégories de dépenses, rubriques et
+barèmes de frais) restent réservées aux rôles qui en ont la permission : le
+Directeur ne voit rien des finances.
 
 Le Directeur ne voit que sa direction et le Caissier que sa caisse. Le
 détail complet (catalogue, matrice par rôle, périmètres, circuit
@@ -298,7 +306,28 @@ corps. Elle est unique par établissement lorsqu'elle est non nulle. Un retry
 renvoie la transaction déjà créée avec le statut HTTP `201`; il ne crée pas une
 seconde écriture. Les extournes exigent un motif et créent une écriture liée à
 l'originale ; elles ne suppriment pas l'historique. Sans `approvals.decide`,
-une extourne crée une demande d'approbation (`202`).
+une extourne crée une demande d'approbation (`202`). Une seule demande
+d'extourne peut être en attente par pièce : une 2e demande renvoie `409` avec
+la demande existante (`approval_request`). Le champ `pending_reversal` de
+chaque transaction donne l'identifiant de la demande en attente (`null` sinon).
+
+### Paiement dans une autre devise que la dette
+
+Un paiement d'élève peut être encaissé en CDF sur une dette en USD (ou
+l'inverse). Le serveur le convertit au taux du jour (`/exchange-rates/`, taux
+direct ou inverse à la date de l'opération) et renseigne :
+
+| Champ | Contenu |
+|---|---|
+| `applied_amount` | montant imputé sur la dette, dans la devise de la dette |
+| `applied_currency` | devise de la dette |
+| `applied_rate` | taux appliqué (1 unité payée = `applied_rate` unités de la dette) |
+| `exchange_rate` | taux de change utilisé |
+
+La dette (`amount_paid`, `remaining`, `solvency_status`) tient compte du
+montant converti. L'argent reste encaissé dans sa devise : solde de la caisse
+et affectation des recettes en CDF. Sans taux défini pour la date, le
+paiement est refusé (`400`) : enregistrez d'abord le taux du jour.
 
 ## Synchronisation hors ligne
 

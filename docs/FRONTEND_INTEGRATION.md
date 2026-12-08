@@ -1,8 +1,8 @@
 # Guide d'intégration frontend
 
-**Public visé :** développeurs web et mobile intégrant CGA Scholar.  
-**API de production :** `https://api.codegrowthalive.com/api`.  
-**Contrat de référence :** [Swagger UI](https://api.codegrowthalive.com/api/docs/) et
+**Public visé :** développeurs web et mobile intégrant B-Shule.  
+**API de production :** `https://api.b-shule.com/api`.  
+**Contrat de référence :** [Swagger UI](https://api.b-shule.com/api/docs/) et
 [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md).  
 **État du dépôt :** backend API uniquement ; aucun frontend n'est inclus.
 
@@ -10,14 +10,14 @@
 
 | Environnement | URL de base |
 |---|---|
-| Production | `https://api.codegrowthalive.com/api` |
+| Production | `https://api.b-shule.com/api` |
 | Développement local | `http://localhost:8000/api` |
 
 Swagger, schéma et ReDoc de production :
 
-- Swagger UI : <https://api.codegrowthalive.com/api/docs/>
-- Schéma OpenAPI : <https://api.codegrowthalive.com/api/schema/>
-- ReDoc : <https://api.codegrowthalive.com/api/redoc/>
+- Swagger UI : <https://api.b-shule.com/api/docs/>
+- Schéma OpenAPI : <https://api.b-shule.com/api/schema/>
+- ReDoc : <https://api.b-shule.com/api/redoc/>
 - Pas d'administration Django : l'administration (comptes, rôles,
   établissements, forfaits) passe par l'API (`/api/users/`, `/api/roles/`,
   `/api/platform/...`).
@@ -26,7 +26,7 @@ En local, lancer le serveur Django, par exemple avec
 `python manage.py runserver`.
 
 ```text
-https://api.codegrowthalive.com/api
+https://api.b-shule.com/api
 ```
 
 Fournir la valeur de `VITE_API_BASE_URL` par configuration ; définir
@@ -70,7 +70,7 @@ Exemple de client TypeScript sans dépendance de framework :
 
 ```ts
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "https://api.codegrowthalive.com/api";
+  import.meta.env.VITE_API_BASE_URL ?? "https://api.b-shule.com/api";
 
 export async function apiFetch<T>(
   path: string,
@@ -153,6 +153,10 @@ Les contrôles de rôle et de périmètre sont toujours côté serveur. Si le cl
 reçoit `403`, afficher une action indisponible ou un message utile ; ne pas
 réessayer en retirant le périmètre.
 
+Construire les menus et les boutons d'écriture à partir de la liste
+`permissions` de `GET /api/me/` (les mêmes codes que ceux vérifiés par l'API),
+et non à partir du seul rôle : un rôle peut être adapté par établissement.
+
 ## 4. Recherche, listes et pagination
 
 Les listes paginées suivent généralement cette structure :
@@ -160,7 +164,7 @@ Les listes paginées suivent généralement cette structure :
 ```json
 {
   "count": 42,
-  "next": "https://api.codegrowthalive.com/api/students/?page=2",
+  "next": "https://api.b-shule.com/api/students/?page=2",
   "previous": null,
   "results": []
 }
@@ -296,7 +300,11 @@ d'établissement dans `GET /api/settings/` et utiliser notamment :
 `paper_size`, `paper_width_mm`, `paper_height_mm`,
 `show_logo_on_documents`, `document_header` et `document_footer`.
 
-Récupérer le logo depuis l'URL renvoyée par l'API, gérer les valeurs absentes,
+`paper_width_mm` n'est exigée que pour `paper_size = "CUSTOM"` ; pour les
+formats standard, envoyer `null` (ou ne pas l'envoyer) : l'API la déduit du
+format (A4 210, A5 148, thermique 58 / 80 mm).
+
+Récupérer le logo de l'établissement depuis l'URL renvoyée par l'API (logos de l'application : `logo_url`, `symbol_url` et `favicon_url` de `GET /api/public/app-info/`), gérer les valeurs absentes,
 respecter la taille de papier et afficher l'établissement actif. Ne pas
 présumer qu'un document ou une pièce jointe est disponible en PDF si aucun
 fichier ni endpoint de rendu n'est fourni.
@@ -328,4 +336,35 @@ fichier ni endpoint de rendu n'est fourni.
 - [ ] PDF utilise les paramètres de l'école et les données provenant de l'API.
 - [ ] Aucun endpoint ou action n'est rendu disponible sur la seule base d'un
   contrôle frontend.
+
+## 13. Retours du test du 07/12/2026
+
+Corrections backend livrées le 08/12/2026 (tâches B1 à B9 du rapport de test)
+et champs à exploiter côté client :
+
+- `POST /api/transactions/` (paiement d'élève) : `applied_amount`,
+  `applied_currency` et `applied_rate` indiquent le montant imputé sur la dette
+  (converti au taux du jour si l'élève paie dans une autre devise que celle de
+  la dette). Sans taux défini pour la date, le paiement est refusé (400).
+- Chaque opération porte `pending_reversal` (id de la demande d'extourne en
+  attente, sinon `null`) : afficher « Annulation demandée » et masquer le
+  bouton. Une 2e demande renvoie `409` avec la demande existante.
+- `GET /api/audit/` : `user_name`, `school_name`, `action_display`,
+  `entity_display`, `entity_repr`, `summary` (phrase lisible) et `changes`
+  (`[{field, before, after}]`, valeurs en texte) ; ne plus afficher
+  `before` / `after` bruts.
+- `POST /api/subscriptions/` : `end_date` facultative (fin du premier cycle
+  de facturation).
+- `POST /api/school-years/` accepte `copy_fee_scales_from` (et
+  `augmentation_pct`) : année et barèmes créés en une seule opération.
+- Les e-mails partent après la réponse : une création de compte renvoie
+  immédiatement `initial_password`. Après une erreur ou un délai dépassé,
+  recharger les données avant de proposer un nouvel envoi (le serveur a pu
+  enregistrer l'opération) et désactiver le bouton pendant l'envoi.
+- Le Directeur, le Proviseur et les rôles sans permission financière
+  reçoivent `403` sur les rubriques, barèmes, taux, catégories de dépenses et
+  dettes : construire le menu à partir de `permissions` (`GET /api/me/`),
+  par exemple « Frais scolaires » seulement avec `fees.view` et `debts.view`.
+- Reçus : utiliser `paper_size` / `paper_width_mm` des règles de l'école
+  (ticket 80 mm, A5…) plutôt qu'un format fixe.
 

@@ -1,4 +1,4 @@
-# Feuille de route de livraison — CGA Scholar
+# Feuille de route de livraison — B-Shule
 
 ## État de livraison
 
@@ -12,7 +12,7 @@
 | Import en masse | CSV disponible | Aperçu, validation, correction et commit partiel ; Excel, gabarits et traitements asynchrones ne sont pas livrés. |
 | Frontend et génération PDF | À développer | Le guide d'intégration frontend est fourni ; l'application, les écrans et le moteur de rendu PDF restent à réaliser. |
 | Documentation et exigences | Documenté | Guides API, architecture, sécurité, frontend et matrice de traçabilité disponibles sous `docs/`. |
-| Tests et qualité | Validé côté backend | Suite de 102 tests et validation du schéma OpenAPI exécutées ; le détail et les limites sont consignés dans `TECHNICAL_AUDIT.md`. |
+| Tests et qualité | Validé côté backend | Suite de 179 tests et validation du schéma OpenAPI exécutées ; le détail et les limites sont consignés dans `TECHNICAL_AUDIT.md`. |
 | Déploiement de production | À valider chez l'exploitant | Configuration WSGI disponible ; reverse proxy TLS, secrets, base de données, sauvegardes, supervision et CI à mettre en place et tester. |
 
 ## Capacités livrées côté backend
@@ -27,6 +27,12 @@
 - Import CSV avec aperçu, corrections, commit partiel et historique.
 - Routes de plateforme et d'informations publiques décrites dans le schéma.
 - En-têtes HTTP, paramètres de session, CSP et throttling configurables.
+- Corrections issues du test de bout en bout du 07/12/2026 (tâches backend
+  B1 à B9 du rapport de test) : e-mails envoyés en arrière-plan,
+  conversion des paiements dans la devise de la dette, règles de l'école,
+  copie des barèmes, abonnement sans date de fin, journal d'audit complet et
+  lisible, une seule demande d'extourne par pièce, directeur sans accès aux
+  finances. Les tâches frontend F1 à F15 restent à traiter côté client.
 
 ## Plan de travail restant
 

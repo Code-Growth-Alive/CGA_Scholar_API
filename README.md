@@ -1,4 +1,4 @@
-# CGA Scholar
+# B-Shule
 
 Backend de gestion scolaire multi-établissements construit avec Django et Django REST Framework. Il fournit une API pour la gestion des établissements, des élèves et du personnel, des présences, des frais, de la trésorerie et de la paie.
 
@@ -8,10 +8,12 @@ Le dépôt contient également des API de synchronisation et d'import. Il ne con
 
 | Ressource | URL de production |
 |---|---|
-| API | <https://api.codegrowthalive.com/api/> |
-| Swagger UI | <https://api.codegrowthalive.com/api/docs/> |
-| Schéma OpenAPI | <https://api.codegrowthalive.com/api/schema/> |
-| ReDoc | <https://api.codegrowthalive.com/api/redoc/> |
+| API | <https://api.b-shule.com/api/> |
+| Swagger UI | <https://api.b-shule.com/api/docs/> |
+| Schéma OpenAPI | <https://api.b-shule.com/api/schema/> |
+| ReDoc | <https://api.b-shule.com/api/redoc/> |
+
+`GET /api/public/app-info/` renvoie le nom, la version et les logos de l'application (`logo_url`, `symbol_url`, `favicon_url`). Sans `APP_LOGO_URL` / `APP_SYMBOL_URL` / `APP_FAVICON_URL`, ce sont les logos B-Shule fournis dans `core/static/branding/`.
 
 La plupart des routes nécessitent une authentification JWT. Consultez le [guide API](docs/API_DOCUMENTATION.md) pour les permissions et la sélection de l'établissement, et le [catalogue des opérations](docs/API_ENDPOINTS.md) pour les méthodes, paramètres et réponses. Le schéma OpenAPI de l'environnement utilisé fait foi en cas de divergence.
 
@@ -43,6 +45,28 @@ python manage.py runserver
 ```
 
 L'API locale est accessible sur <http://localhost:8000/api/> et Swagger sur <http://localhost:8000/api/docs/>.
+
+## Dernières corrections (08/12/2026)
+
+Corrections des anomalies backend du test de bout en bout du 07/12/2026 sur
+<https://b-shule.netlify.app> (tâches B1 à B9 du rapport de test).
+
+| Tâche | Correction |
+|---|---|
+| B1, B2 | Les e-mails partent en arrière-plan, après la réponse (`EMAIL_ASYNC`, `EMAIL_TIMEOUT`) : plus d'erreur `504` à la création de compte, à la demande de sortie ou d'annulation. |
+| B3 | Un paiement en CDF sur une dette en USD (ou l'inverse) est converti au taux du jour et imputé sur la dette (`applied_amount`, `applied_currency`, `applied_rate`). Sans taux, il est refusé. |
+| B4 | Règles de l'école : `paper_width_mm` n'est exigée que pour le format « Personnalisé ». Enregistrement tout ou rien. |
+| B5 | `copy-fee-scales` corrigé (erreur `500`), échéances copiées ; `POST /school-years/` accepte `copy_fee_scales_from`. |
+| B6 | Abonnement : `end_date` facultative (fin du premier cycle de facturation). |
+| B7 | Journal d'audit complet (remise, classe, barème, établissement, règles, rôles, promoteur, responsable) et lisible (`user_name`, `summary`, `changes`…). |
+| B8 | Une seule demande d'extourne en attente par pièce (`409` sinon) ; champ `pending_reversal`. |
+| B9 | Le Directeur n'a plus aucune permission financière ; les données de référence communes se limitent à l'établissement, aux années, aux sections et aux classes. |
+
+Les tâches frontend (F1 à F15) concernent l'application cliente ; les champs
+d'API utiles sont décrits dans [Intégration frontend](docs/FRONTEND_INTEGRATION.md#13-retours-du-test-du-07122026).
+Mise en production : `bash scripts/deploy.sh` applique les migrations
+`core.0005`, `saas.0016` et `treasury.0009` (voir le [guide de
+déploiement](docs/DEPLOIEMENT_CPANEL.md)).
 
 ## Déploiement (cPanel)
 
@@ -109,40 +133,49 @@ client.
 # Tests des données de démonstration
 python manage.py test saas.tests_seed
 
+# Non-régression des retours du test du 07/12/2026
+python manage.py test main.tests_test_feedback
+
 # Suite complète (exécution en série ; désactiver la redirection HTTPS en local)
 SECURE_SSL_REDIRECT=False SESSION_COOKIE_SECURE=False python manage.py test
 ```
 
-Vérifiez la configuration de la base de test avant d'exécuter les tests, notamment si vous utilisez MySQL.
+La suite complète compte 179 tests. Vérifiez la configuration de la base de test avant d'exécuter les tests, notamment si vous utilisez MySQL.
+
+Le plan de test de bout en bout peut être rejoué côté API avec un fichier
+`test.http` local (extension VS Code « REST Client »). Ce fichier n'est pas
+versionné car il contient des identifiants : ne l'exécutez qu'avec des
+comptes et une école de test.
 
 ## Structure
 
-- `saas/` : utilisateurs, établissements, abonnements et authentification.
+- `main/` : configuration Django (`settings.py`, URLs) et tests transverses.
+- `core/` : permissions et rôles (`rbac.py`), approbations, journal d'audit, notifications par e-mail, tableaux de bord ; `core/static/branding/` contient les logos B-Shule.
+- `saas/` : utilisateurs, établissements, abonnements, paramètres et authentification.
 - `academic/`, `attendance/` : données scolaires et présences.
 - `fees/`, `treasury/`, `payroll/` : frais, trésorerie et paie.
 - `sync/`, `bulk/` : synchronisation et imports.
+- `templates/` : page d'accueil et modèles des e-mails.
+- `diagrams/` : diagrammes PlantUML des modèles (sources `.puml` et images).
+- `scripts/deploy.sh` : déploiement sur le serveur cPanel.
+- `docs/prochaine_version/` : travaux préparés pour la version suivante (cours, notes, horaires).
 
 ## Documentation
 
-### API et données de test
+### API et exploitation
 
-- [Index de la documentation API](docs/API_DOCUMENTATION_INDEX.md)
-- [Démarrage rapide](docs/API_QUICK_START.md)
-- [Déploiement sur cPanel](docs/DEPLOIEMENT_CPANEL.md)
-- [Guide API](docs/API_DOCUMENTATION.md)
+- [Guide API](docs/API_DOCUMENTATION.md) : authentification, établissement actif, conventions et parcours principaux
+- [Catalogue des opérations OpenAPI](docs/API_ENDPOINTS.md) : chaque route, ses paramètres et ses réponses
 - [Rôles, permissions et approbations](docs/ROLES_AND_PERMISSIONS.md)
-- [Catalogue des opérations OpenAPI](docs/API_ENDPOINTS.md)
-- [URLs par module](docs/API_URLS_BY_MODULE.md) et [catalogue des URLs](docs/API_URLS_COMPLETE.md)
-- [Détails et exemples de réponses](docs/API_ENDPOINTS_DETAILS.md)
-- [Données de démonstration](docs/DEMO_DATA.md), [exemples](docs/SEEDDATA_EXAMPLES.md) et [guide de test](docs/SEEDDATA_TESTS.md)
-- [Résumé de la documentation](docs/DOCUMENTATION_SUMMARY.md)
+- [Déploiement sur cPanel](docs/DEPLOIEMENT_CPANEL.md)
+- [Données de démonstration](docs/DEMO_DATA.md) : comptes et exemples de requêtes
 
 ### Architecture et projet
 
 - [Architecture système](docs/SYSTEM_ARCHITECTURE.md)
 - [Architecture de la base de données](docs/DATABASE_ARCHITECTURE.md)
 - [Architecture offline-first](docs/OFFLINE_FIRST_ARCHITECTURE.md)
-- [Intégration frontend](docs/FRONTEND_INTEGRATION.md)
+- [Intégration frontend](docs/FRONTEND_INTEGRATION.md) (aussi en [PDF](docs/FRONTEND_INTEGRATION.pdf))
 - [Feuille de route](docs/IMPLEMENTATION_ROADMAP.md)
 - [Traçabilité des exigences](docs/REQUIREMENTS_TRACEABILITY.md)
 - [Audit technique](docs/TECHNICAL_AUDIT.md) et [audit de sécurité](docs/SECURITY_AUDIT.md)

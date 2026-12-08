@@ -1,8 +1,8 @@
-# Audit technique — CGA Scholar
+# Audit technique — B-Shule
 
 ## Résumé exécutif
 
-CGA Scholar est un backend Django/DRF multi-établissements qui expose des API
+B-Shule est un backend Django/DRF multi-établissements qui expose des API
 pour l'administration scolaire, les présences, les frais, la trésorerie, la
 paie, la synchronisation et les imports CSV. Le dépôt ne contient pas
 d'application frontend ; les documents PDF sont à produire par le client.
@@ -85,9 +85,13 @@ CI ont été mis en service.
 
 ## Validation
 
-Validation exécutée dans l'environnement de développement :
+Validation exécutée dans l'environnement de développement (08/12/2026) :
 
-- `python manage.py test` : **102 tests réussis**.
+- `python manage.py test` : **179 tests réussis**, dont les tests de
+  non-régression des retours du test du 07/12/2026
+  (`main/tests_test_feedback.py` : e-mails non bloquants, paiement en CDF sur
+  une dette en USD, règles de l'école, copie des barèmes, abonnement sans fin,
+  journal d'audit, extourne unique, directeur sans finances).
 - Test ciblé de création d'élève avec l'établissement sélectionné : réussi.
 - `python manage.py spectacular --validate` : terminé sans erreur.
 - `git diff --check` : réussi après les corrections documentaires.

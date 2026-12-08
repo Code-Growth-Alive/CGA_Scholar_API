@@ -1,4 +1,4 @@
-# Audit de sécurité — CGA Scholar
+# Audit de sécurité — B-Shule
 
 ## Portée et limites
 

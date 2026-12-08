@@ -2,11 +2,11 @@
 
 Catalogue généré depuis OpenAPI : **293 opérations sur 152 chemins**.
 
-**Origine de production :** `https://api.codegrowthalive.com`  
+**Origine de production :** `https://api.b-shule.com`  
 **Préfixe API :** `/api`  
-**Swagger UI :** <https://api.codegrowthalive.com/api/docs/>  
-**Schéma OpenAPI :** <https://api.codegrowthalive.com/api/schema/>  
-**ReDoc :** <https://api.codegrowthalive.com/api/redoc/>
+**Swagger UI :** <https://api.b-shule.com/api/docs/>  
+**Schéma OpenAPI :** <https://api.b-shule.com/api/schema/>  
+**ReDoc :** <https://api.b-shule.com/api/redoc/>
 
 Les accolades, par exemple `{id}`, désignent un paramètre de chemin à remplacer. Dans les corps et réponses, `*` marque un champ requis dans le sens indiqué ; les champs en lecture seule ou écriture seule sont filtrés selon la requête/réponse. Les schémas complets, énumérations et exemples sont publiés dans OpenAPI. Les endpoints de production exigent un compte réel autorisé ; les identifiants seed ne sont valides que dans une base locale/test.
 
@@ -16,7 +16,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/subscriptions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/subscriptions/>
+- **URL de production :** <https://api.b-shule.com/api/subscriptions/>
 - **Résumé :** Lister — abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `plan` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string), `status` (requête, facultatif, valeurs : `active`, `cancelled`, `suspended`, `trial`)
@@ -26,17 +26,17 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/subscriptions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/subscriptions/>
+- **URL de production :** <https://api.b-shule.com/api/subscriptions/>
 - **Résumé :** Créer — abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
-- **Corps :** `application/json` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date` *, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `application/x-www-form-urlencoded` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date` *, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `multipart/form-data` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date` *, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`
+- **Corps :** `application/json` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date`, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `application/x-www-form-urlencoded` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date`, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `multipart/form-data` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date`, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`
 - **Réponses :** `201` — Ressource créée avec succès.; application/json : `Subscription` — `id` *, `school` *, `school_name` *, `plan` *, `plan_name` *, `start_date` *, `end_date` *, `status`, `status_display` *, `is_active` *, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`, `created_at` *, `updated_at` *
 - **Description :** Créer — abonnements. Les paramètres, le corps de la requête et la réponse sont décrits dans les schémas ci-dessous. Les contrôles d'accès et de périmètre propres à cette route sont appliqués par le serveur.
 
 ### `GET /api/subscriptions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/subscriptions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/subscriptions/{id}/>
 - **Résumé :** Consulter — abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -46,17 +46,17 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/subscriptions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/subscriptions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/subscriptions/{id}/>
 - **Résumé :** Remplacer — abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
-- **Corps :** `application/json` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date` *, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `application/x-www-form-urlencoded` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date` *, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `multipart/form-data` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date` *, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`
+- **Corps :** `application/json` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date`, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `application/x-www-form-urlencoded` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date`, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`; `multipart/form-data` (obligatoire) : `Subscription` — `school` *, `plan` *, `start_date` *, `end_date`, `status`, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`
 - **Réponses :** `200` — Requête traitée avec succès.; application/json : `Subscription` — `id` *, `school` *, `school_name` *, `plan` *, `plan_name` *, `start_date` *, `end_date` *, `status`, `status_display` *, `is_active` *, `price`, `currency`, `billing_cycle`, `notes`, `extra_features`, `created_at` *, `updated_at` *
 - **Description :** Remplacer — abonnements. Les paramètres, le corps de la requête et la réponse sont décrits dans les schémas ci-dessous. Les contrôles d'accès et de périmètre propres à cette route sont appliqués par le serveur.
 
 ### `PATCH /api/subscriptions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/subscriptions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/subscriptions/{id}/>
 - **Résumé :** Mettre à jour — abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -66,7 +66,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/subscriptions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/subscriptions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/subscriptions/{id}/>
 - **Résumé :** Supprimer — abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -76,7 +76,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/subscriptions/{id}/renew/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/subscriptions/{id}/renew/>
+- **URL de production :** <https://api.b-shule.com/api/subscriptions/{id}/renew/>
 - **Résumé :** Créer — Abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -88,7 +88,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/platform/overview/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/overview/>
+- **URL de production :** <https://api.b-shule.com/api/platform/overview/>
 - **Résumé :** Consulter la synthèse de la plateforme
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -98,7 +98,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/platform/owners/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/owners/>
+- **URL de production :** <https://api.b-shule.com/api/platform/owners/>
 - **Résumé :** Lister les établissements et leurs responsables
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -108,7 +108,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/platform/plans/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/plans/>
+- **URL de production :** <https://api.b-shule.com/api/platform/plans/>
 - **Résumé :** Créer un forfait
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -118,7 +118,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/platform/schools/{id}/activate/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/schools/{id}/activate/>
+- **URL de production :** <https://api.b-shule.com/api/platform/schools/{id}/activate/>
 - **Résumé :** Activer un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -128,7 +128,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/platform/schools/{id}/deactivate/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/schools/{id}/deactivate/>
+- **URL de production :** <https://api.b-shule.com/api/platform/schools/{id}/deactivate/>
 - **Résumé :** Désactiver un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -138,7 +138,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/platform/schools/{id}/owner/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/schools/{id}/owner/>
+- **URL de production :** <https://api.b-shule.com/api/platform/schools/{id}/owner/>
 - **Résumé :** Gérer le responsable d'un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -148,7 +148,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/platform/schools/{id}/owner/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/schools/{id}/owner/>
+- **URL de production :** <https://api.b-shule.com/api/platform/schools/{id}/owner/>
 - **Résumé :** Gérer le responsable d'un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -158,7 +158,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/platform/schools/{id}/promoter/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/schools/{id}/promoter/>
+- **URL de production :** <https://api.b-shule.com/api/platform/schools/{id}/promoter/>
 - **Résumé :** Créer un promoteur pour un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -168,7 +168,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/platform/users/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/platform/users/>
+- **URL de production :** <https://api.b-shule.com/api/platform/users/>
 - **Résumé :** Lister les utilisateurs de la plateforme
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -180,7 +180,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/allocations/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocations/>
+- **URL de production :** <https://api.b-shule.com/api/allocations/>
 - **Résumé :** Lister — affectations financières
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `bucket` (requête, facultatif, valeurs : `OPERATIONS`, `PERSONNEL`), `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `is_reversal` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string), `source` (requête, facultatif, integer), `status` (requête, facultatif, valeurs : `POSTED`, `REVERSED`)
@@ -190,7 +190,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/allocations/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocations/>
+- **URL de production :** <https://api.b-shule.com/api/allocations/>
 - **Résumé :** Créer — affectations financières
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -200,7 +200,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/allocations/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocations/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/allocations/{id}/>
 - **Résumé :** Consulter — affectations financières
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -210,7 +210,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/allocations/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocations/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/allocations/{id}/>
 - **Résumé :** Remplacer — affectations financières
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -222,7 +222,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/assignments/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/assignments/>
+- **URL de production :** <https://api.b-shule.com/api/assignments/>
 - **Résumé :** Lister — affectations pédagogiques
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school_class` (requête, facultatif, integer), `school_year` (requête, facultatif, integer), `search` (requête, facultatif, string), `staff` (requête, facultatif, integer), `subject` (requête, facultatif, string)
@@ -232,7 +232,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/assignments/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/assignments/>
+- **URL de production :** <https://api.b-shule.com/api/assignments/>
 - **Résumé :** Créer — affectations pédagogiques
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -242,7 +242,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/assignments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/assignments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/assignments/{id}/>
 - **Résumé :** Consulter — affectations pédagogiques
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -252,7 +252,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/assignments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/assignments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/assignments/{id}/>
 - **Résumé :** Remplacer — affectations pédagogiques
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -262,7 +262,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/assignments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/assignments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/assignments/{id}/>
 - **Résumé :** Mettre à jour — affectations pédagogiques
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -272,7 +272,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/assignments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/assignments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/assignments/{id}/>
 - **Résumé :** Supprimer — affectations pédagogiques
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -284,7 +284,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/school-years/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/>
 - **Résumé :** Lister — années scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -294,17 +294,17 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/school-years/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/>
 - **Résumé :** Créer — années scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
 - **Corps :** `application/json` (obligatoire) : `SchoolYear` — `school` *, `name`, `start_date` *, `end_date` *, `is_active`; `application/x-www-form-urlencoded` (obligatoire) : `SchoolYear` — `school` *, `name`, `start_date` *, `end_date` *, `is_active`; `multipart/form-data` (obligatoire) : `SchoolYear` — `school` *, `name`, `start_date` *, `end_date` *, `is_active`
 - **Réponses :** `201` — Ressource créée avec succès.; application/json : `SchoolYear` — `id` *, `school` *, `name`, `start_date` *, `end_date` *, `is_active`, `created_at` *, `updated_at` *
-- **Description :** Créer — années scolaires. Les paramètres, le corps de la requête et la réponse sont décrits dans les schémas ci-dessous. Les contrôles d'accès et de périmètre propres à cette route sont appliqués par le serveur.
+- **Description :** Créer — années scolaires. Les paramètres, le corps de la requête et la réponse sont décrits dans les schémas ci-dessous. Les contrôles d'accès et de périmètre propres à cette route sont appliqués par le serveur. Champ facultatif `copy_fee_scales_from` (id d'une année de l'établissement, avec `augmentation_pct`) : copie aussi ses barèmes, dans la même transaction (tout ou rien, permission `fees.manage`).
 
 ### `GET /api/school-years/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/>
 - **Résumé :** Consulter — années scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -314,7 +314,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/school-years/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/>
 - **Résumé :** Remplacer — années scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -324,7 +324,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/school-years/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/>
 - **Résumé :** Mettre à jour — années scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -334,7 +334,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/school-years/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/>
 - **Résumé :** Supprimer — années scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -344,7 +344,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/school-years/{id}/activate/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/activate/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/activate/>
 - **Résumé :** Activer une année scolaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -354,17 +354,17 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/school-years/{id}/copy-fee-scales/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/copy-fee-scales/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/copy-fee-scales/>
 - **Résumé :** Copier les barèmes de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
-- **Corps :** `application/json` (obligatoire) : `SchoolYear` — `school` *, `name`, `start_date` *, `end_date` *, `is_active`; `application/x-www-form-urlencoded` (obligatoire) : `SchoolYear` — `school` *, `name`, `start_date` *, `end_date` *, `is_active`; `multipart/form-data` (obligatoire) : `SchoolYear` — `school` *, `name`, `start_date` *, `end_date` *, `is_active`
-- **Réponses :** `200` — Requête traitée avec succès.; application/json : `SchoolYear` — `id` *, `school` *, `name`, `start_date` *, `end_date` *, `is_active`, `created_at` *, `updated_at` *
-- **Description :** Copie les barèmes d'une année scolaire source vers l'année ciblée, avec une éventuelle augmentation.
+- **Corps :** `application/json` (obligatoire) : `CopyFeeScalesRequest` — `from_year` *, `augmentation_pct`; `application/x-www-form-urlencoded` (obligatoire) : `CopyFeeScalesRequest` — `from_year` *, `augmentation_pct`; `multipart/form-data` (obligatoire) : `CopyFeeScalesRequest` — `from_year` *, `augmentation_pct`
+- **Réponses :** `200` — Requête traitée avec succès.; application/json : objet — `copied` (nombre de barèmes copiés), `school_year`
+- **Description :** Copie les barèmes (et leurs échéances) d'une année scolaire source vers l'année ciblée, avec une éventuelle augmentation en %, en une seule transaction. Les barèmes déjà présents dans l'année cible sont conservés.
 
 ### `POST /api/school-years/{id}/generate-debts/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/generate-debts/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/generate-debts/>
 - **Résumé :** Générer les dettes scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -374,7 +374,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/school-years/{id}/summary/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/school-years/{id}/summary/>
+- **URL de production :** <https://api.b-shule.com/api/school-years/{id}/summary/>
 - **Résumé :** Consulter le bilan d'une année scolaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -386,7 +386,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/change-password/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/change-password/>
+- **URL de production :** <https://api.b-shule.com/api/auth/change-password/>
 - **Résumé :** Changer le mot de passe
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -396,7 +396,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/forgot-password/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/forgot-password/>
+- **URL de production :** <https://api.b-shule.com/api/auth/forgot-password/>
 - **Résumé :** Demander une réinitialisation du mot de passe
 - **Accès :** Authentification facultative ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -406,7 +406,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/login/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/login/>
+- **URL de production :** <https://api.b-shule.com/api/auth/login/>
 - **Résumé :** Se connecter
 - **Accès :** Authentification facultative ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -416,7 +416,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/logout/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/logout/>
+- **URL de production :** <https://api.b-shule.com/api/auth/logout/>
 - **Résumé :** Se déconnecter
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -426,7 +426,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/refresh/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/refresh/>
+- **URL de production :** <https://api.b-shule.com/api/auth/refresh/>
 - **Résumé :** Renouveler un jeton
 - **Accès :** Voir les règles d’accès dans Swagger.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -436,7 +436,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/register/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/register/>
+- **URL de production :** <https://api.b-shule.com/api/auth/register/>
 - **Résumé :** Créer un compte
 - **Accès :** Authentification facultative ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -446,7 +446,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/reset-password/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/reset-password/>
+- **URL de production :** <https://api.b-shule.com/api/auth/reset-password/>
 - **Résumé :** Réinitialiser le mot de passe
 - **Accès :** Authentification facultative ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -456,7 +456,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/signup/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/signup/>
+- **URL de production :** <https://api.b-shule.com/api/auth/signup/>
 - **Résumé :** Créer un compte (alias)
 - **Accès :** Authentification facultative ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -466,7 +466,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/auth/verify/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/auth/verify/>
+- **URL de production :** <https://api.b-shule.com/api/auth/verify/>
 - **Résumé :** Vérifier un jeton
 - **Accès :** Voir les règles d’accès dans Swagger.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -478,7 +478,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/salary-advances/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-advances/>
+- **URL de production :** <https://api.b-shule.com/api/salary-advances/>
 - **Résumé :** Lister — avances sur salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `recovery_plan` (requête, facultatif, valeurs : `FULL_NEXT_PAYSLIP`, `INSTALLMENTS`), `search` (requête, facultatif, string), `staff` (requête, facultatif, integer)
@@ -488,7 +488,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/salary-advances/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-advances/>
+- **URL de production :** <https://api.b-shule.com/api/salary-advances/>
 - **Résumé :** Créer — avances sur salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -498,7 +498,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/salary-advances/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-advances/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-advances/{id}/>
 - **Résumé :** Consulter — avances sur salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -508,7 +508,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/salary-advances/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-advances/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-advances/{id}/>
 - **Résumé :** Remplacer — avances sur salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -518,7 +518,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/salary-advances/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-advances/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-advances/{id}/>
 - **Résumé :** Mettre à jour — avances sur salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -528,7 +528,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/salary-advances/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-advances/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-advances/{id}/>
 - **Résumé :** Supprimer — avances sur salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -540,7 +540,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/fee-scales/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-scales/>
+- **URL de production :** <https://api.b-shule.com/api/fee-scales/>
 - **Résumé :** Lister — barèmes de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `fee_item` (requête, facultatif, integer), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school_class` (requête, facultatif, integer), `school_year` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -550,7 +550,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/fee-scales/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-scales/>
+- **URL de production :** <https://api.b-shule.com/api/fee-scales/>
 - **Résumé :** Créer — barèmes de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -560,7 +560,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/fee-scales/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-scales/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-scales/{id}/>
 - **Résumé :** Consulter — barèmes de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -570,7 +570,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/fee-scales/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-scales/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-scales/{id}/>
 - **Résumé :** Remplacer — barèmes de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -580,7 +580,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/fee-scales/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-scales/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-scales/{id}/>
 - **Résumé :** Mettre à jour — barèmes de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -590,7 +590,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/fee-scales/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-scales/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-scales/{id}/>
 - **Résumé :** Supprimer — barèmes de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -602,7 +602,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cash-boxes/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-boxes/>
+- **URL de production :** <https://api.b-shule.com/api/cash-boxes/>
 - **Résumé :** Lister — caisses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `direction` (requête, facultatif, integer), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -612,7 +612,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/cash-boxes/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-boxes/>
+- **URL de production :** <https://api.b-shule.com/api/cash-boxes/>
 - **Résumé :** Créer — caisses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -622,7 +622,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cash-boxes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-boxes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-boxes/{id}/>
 - **Résumé :** Consulter — caisses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -632,7 +632,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/cash-boxes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-boxes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-boxes/{id}/>
 - **Résumé :** Remplacer — caisses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -642,7 +642,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/cash-boxes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-boxes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-boxes/{id}/>
 - **Résumé :** Mettre à jour — caisses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -652,7 +652,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/cash-boxes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-boxes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-boxes/{id}/>
 - **Résumé :** Supprimer — caisses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -662,7 +662,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cash-boxes/{id}/journal/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-boxes/{id}/journal/>
+- **URL de production :** <https://api.b-shule.com/api/cash-boxes/{id}/journal/>
 - **Résumé :** Consulter le journal d'une caisse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -674,7 +674,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/permissions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/permissions/>
+- **URL de production :** <https://api.b-shule.com/api/permissions/>
 - **Résumé :** Consulter le catalogue des permissions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -686,7 +686,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/expense-categories/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/expense-categories/>
+- **URL de production :** <https://api.b-shule.com/api/expense-categories/>
 - **Résumé :** Lister — catégories de dépenses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `direction` (requête, facultatif, integer), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -696,7 +696,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/expense-categories/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/expense-categories/>
+- **URL de production :** <https://api.b-shule.com/api/expense-categories/>
 - **Résumé :** Créer — catégories de dépenses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -706,7 +706,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/expense-categories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/expense-categories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/expense-categories/{id}/>
 - **Résumé :** Consulter — catégories de dépenses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -716,7 +716,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/expense-categories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/expense-categories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/expense-categories/{id}/>
 - **Résumé :** Remplacer — catégories de dépenses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -726,7 +726,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/expense-categories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/expense-categories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/expense-categories/{id}/>
 - **Résumé :** Mettre à jour — catégories de dépenses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -736,7 +736,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/expense-categories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/expense-categories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/expense-categories/{id}/>
 - **Résumé :** Supprimer — catégories de dépenses
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -748,7 +748,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/classes/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/classes/>
+- **URL de production :** <https://api.b-shule.com/api/classes/>
 - **Résumé :** Lister — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `direction` (requête, facultatif, integer), `level` (requête, facultatif, string), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -758,7 +758,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/classes/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/classes/>
+- **URL de production :** <https://api.b-shule.com/api/classes/>
 - **Résumé :** Créer — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -768,7 +768,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/classes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/classes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/classes/{id}/>
 - **Résumé :** Consulter — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -778,7 +778,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/classes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/classes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/classes/{id}/>
 - **Résumé :** Remplacer — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -788,7 +788,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/classes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/classes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/classes/{id}/>
 - **Résumé :** Mettre à jour — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -798,7 +798,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/classes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/classes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/classes/{id}/>
 - **Résumé :** Supprimer — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -810,7 +810,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cash-closures/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-closures/>
+- **URL de production :** <https://api.b-shule.com/api/cash-closures/>
 - **Résumé :** Lister — clôtures de caisse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `cash_box` (requête, facultatif, integer), `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `date` (requête, facultatif, date), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -820,7 +820,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/cash-closures/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-closures/>
+- **URL de production :** <https://api.b-shule.com/api/cash-closures/>
 - **Résumé :** Créer — clôtures de caisse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -830,7 +830,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cash-closures/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-closures/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-closures/{id}/>
 - **Résumé :** Consulter — clôtures de caisse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -840,7 +840,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/cash-closures/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-closures/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-closures/{id}/>
 - **Résumé :** Remplacer — clôtures de caisse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -850,7 +850,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/cash-closures/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-closures/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-closures/{id}/>
 - **Résumé :** Mettre à jour — clôtures de caisse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -860,7 +860,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/cash-closures/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cash-closures/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cash-closures/{id}/>
 - **Résumé :** Supprimer — clôtures de caisse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -872,7 +872,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/salary-contracts/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-contracts/>
+- **URL de production :** <https://api.b-shule.com/api/salary-contracts/>
 - **Résumé :** Lister — contrats de salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string), `staff` (requête, facultatif, integer)
@@ -882,7 +882,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/salary-contracts/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-contracts/>
+- **URL de production :** <https://api.b-shule.com/api/salary-contracts/>
 - **Résumé :** Créer — contrats de salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -892,7 +892,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/salary-contracts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-contracts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-contracts/{id}/>
 - **Résumé :** Consulter — contrats de salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -902,7 +902,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/salary-contracts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-contracts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-contracts/{id}/>
 - **Résumé :** Remplacer — contrats de salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -912,7 +912,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/salary-contracts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-contracts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-contracts/{id}/>
 - **Résumé :** Mettre à jour — contrats de salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -922,7 +922,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/salary-contracts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/salary-contracts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/salary-contracts/{id}/>
 - **Résumé :** Supprimer — contrats de salaire
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -934,7 +934,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/approval-requests/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/approval-requests/>
+- **URL de production :** <https://api.b-shule.com/api/approval-requests/>
 - **Résumé :** Lister — demandes d'approbation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -944,7 +944,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/approval-requests/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/approval-requests/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/approval-requests/{id}/>
 - **Résumé :** Consulter — demandes d'approbation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, string)
@@ -954,7 +954,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/approval-requests/{id}/approve/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/approval-requests/{id}/approve/>
+- **URL de production :** <https://api.b-shule.com/api/approval-requests/{id}/approve/>
 - **Résumé :** Approuver une demande
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, string)
@@ -964,7 +964,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/approval-requests/{id}/cancel/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/approval-requests/{id}/cancel/>
+- **URL de production :** <https://api.b-shule.com/api/approval-requests/{id}/cancel/>
 - **Résumé :** Annuler ma demande
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, string)
@@ -974,7 +974,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/approval-requests/{id}/reject/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/approval-requests/{id}/reject/>
+- **URL de production :** <https://api.b-shule.com/api/approval-requests/{id}/reject/>
 - **Résumé :** Rejeter une demande
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, string)
@@ -986,7 +986,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/debts/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/debts/>
+- **URL de production :** <https://api.b-shule.com/api/debts/>
 - **Résumé :** Lister — dettes scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `fee_item` (requête, facultatif, integer), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school_year` (requête, facultatif, integer), `search` (requête, facultatif, string), `student` (requête, facultatif, integer)
@@ -996,7 +996,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/debts/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/debts/>
+- **URL de production :** <https://api.b-shule.com/api/debts/>
 - **Résumé :** Créer — dettes scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1006,7 +1006,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/debts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/debts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/debts/{id}/>
 - **Résumé :** Consulter — dettes scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1016,7 +1016,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/debts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/debts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/debts/{id}/>
 - **Résumé :** Remplacer — dettes scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1026,7 +1026,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/debts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/debts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/debts/{id}/>
 - **Résumé :** Mettre à jour — dettes scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1036,7 +1036,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/debts/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/debts/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/debts/{id}/>
 - **Résumé :** Supprimer — dettes scolaires
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1046,7 +1046,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/debts/{id}/discount/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/debts/{id}/discount/>
+- **URL de production :** <https://api.b-shule.com/api/debts/{id}/discount/>
 - **Résumé :** Appliquer une remise à une dette
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1058,7 +1058,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/directions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/directions/>
+- **URL de production :** <https://api.b-shule.com/api/directions/>
 - **Résumé :** Lister — directions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (requête, facultatif, valeurs : `KINDERGARTEN`, `PRIMARY`, `SECONDARY`), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1068,7 +1068,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/directions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/directions/>
+- **URL de production :** <https://api.b-shule.com/api/directions/>
 - **Résumé :** Créer — directions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1078,7 +1078,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/directions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/directions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/directions/{id}/>
 - **Résumé :** Consulter — directions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1088,7 +1088,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/directions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/directions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/directions/{id}/>
 - **Résumé :** Remplacer — directions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1098,7 +1098,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/directions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/directions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/directions/{id}/>
 - **Résumé :** Mettre à jour — directions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1108,7 +1108,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/directions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/directions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/directions/{id}/>
 - **Résumé :** Supprimer — directions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1120,7 +1120,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/public/app-info/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/public/app-info/>
+- **URL de production :** <https://api.b-shule.com/api/public/app-info/>
 - **Résumé :** Consulter les informations de l'application
 - **Accès :** Voir les règles d’accès dans Swagger.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1130,7 +1130,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/public/plans/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/public/plans/>
+- **URL de production :** <https://api.b-shule.com/api/public/plans/>
 - **Résumé :** Lister — forfaits
 - **Accès :** Voir les règles d’accès dans Swagger.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1140,7 +1140,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/public/schools/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/public/schools/>
+- **URL de production :** <https://api.b-shule.com/api/public/schools/>
 - **Résumé :** Lister — établissements
 - **Accès :** Voir les règles d’accès dans Swagger.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1152,7 +1152,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cashier/classes/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/classes/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/classes/>
 - **Résumé :** Lister — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `direction` (requête, facultatif, integer), `level` (requête, facultatif, string), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1162,7 +1162,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/cashier/classes/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/classes/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/classes/>
 - **Résumé :** Créer — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1172,7 +1172,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cashier/classes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/classes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/classes/{id}/>
 - **Résumé :** Consulter — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1182,7 +1182,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/cashier/classes/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/classes/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/classes/{id}/>
 - **Résumé :** Remplacer — classes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1192,7 +1192,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cashier/students/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/students/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/students/>
 - **Résumé :** Lister — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1202,7 +1202,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/cashier/students/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/students/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/students/>
 - **Résumé :** Créer — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1212,7 +1212,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/cashier/students/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/students/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/students/{id}/>
 - **Résumé :** Consulter — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1222,7 +1222,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/cashier/students/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/cashier/students/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/cashier/students/{id}/>
 - **Résumé :** Remplacer — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1234,7 +1234,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/payslips/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/>
 - **Résumé :** Lister — fiches de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `period` (requête, facultatif, string), `search` (requête, facultatif, string), `staff` (requête, facultatif, integer), `status` (requête, facultatif, valeurs : `APPROVED`, `DRAFT`, `PAID`)
@@ -1244,7 +1244,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/payslips/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/>
 - **Résumé :** Créer — fiches de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1254,7 +1254,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/payslips/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/{id}/>
 - **Résumé :** Consulter — fiches de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1264,7 +1264,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/payslips/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/{id}/>
 - **Résumé :** Remplacer — fiches de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1274,7 +1274,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/payslips/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/{id}/>
 - **Résumé :** Mettre à jour — fiches de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1284,7 +1284,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/payslips/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/{id}/>
 - **Résumé :** Supprimer — fiches de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1294,7 +1294,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/payslips/{id}/approve/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/{id}/approve/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/{id}/approve/>
 - **Résumé :** Approuver une fiche de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1304,7 +1304,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/payslips/{id}/pay/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslips/{id}/pay/>
+- **URL de production :** <https://api.b-shule.com/api/payslips/{id}/pay/>
 - **Résumé :** Enregistrer le paiement d'une fiche de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1316,7 +1316,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/features/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/features/>
+- **URL de production :** <https://api.b-shule.com/api/features/>
 - **Résumé :** Lister — fonctionnalités
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1326,7 +1326,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/features/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/features/>
+- **URL de production :** <https://api.b-shule.com/api/features/>
 - **Résumé :** Créer — fonctionnalités
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1336,7 +1336,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/features/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/features/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/features/{id}/>
 - **Résumé :** Consulter — fonctionnalités
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1346,7 +1346,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/features/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/features/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/features/{id}/>
 - **Résumé :** Remplacer — fonctionnalités
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1356,7 +1356,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/features/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/features/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/features/{id}/>
 - **Résumé :** Mettre à jour — fonctionnalités
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1366,7 +1366,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/features/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/features/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/features/{id}/>
 - **Résumé :** Supprimer — fonctionnalités
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1378,7 +1378,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/plans/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/plans/>
+- **URL de production :** <https://api.b-shule.com/api/plans/>
 - **Résumé :** Lister — forfaits
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `billing_cycle` (requête, facultatif, valeurs : `monthly`, `quarterly`, `yearly`), `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1388,7 +1388,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/plans/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/plans/>
+- **URL de production :** <https://api.b-shule.com/api/plans/>
 - **Résumé :** Créer — forfaits
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1398,7 +1398,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/plans/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/plans/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/plans/{id}/>
 - **Résumé :** Consulter — forfaits
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1408,7 +1408,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/plans/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/plans/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/plans/{id}/>
 - **Résumé :** Remplacer — forfaits
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1418,7 +1418,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/plans/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/plans/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/plans/{id}/>
 - **Résumé :** Mettre à jour — forfaits
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1428,7 +1428,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/plans/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/plans/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/plans/{id}/>
 - **Résumé :** Supprimer — forfaits
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1440,7 +1440,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/student-class-histories/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/student-class-histories/>
+- **URL de production :** <https://api.b-shule.com/api/student-class-histories/>
 - **Résumé :** Lister — historiques de classe
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school_class` (requête, facultatif, integer), `school_year` (requête, facultatif, integer), `search` (requête, facultatif, string), `student` (requête, facultatif, integer)
@@ -1450,7 +1450,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/student-class-histories/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/student-class-histories/>
+- **URL de production :** <https://api.b-shule.com/api/student-class-histories/>
 - **Résumé :** Créer — historiques de classe
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1460,7 +1460,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/student-class-histories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/student-class-histories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/student-class-histories/{id}/>
 - **Résumé :** Consulter — historiques de classe
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1470,7 +1470,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/student-class-histories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/student-class-histories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/student-class-histories/{id}/>
 - **Résumé :** Remplacer — historiques de classe
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1480,7 +1480,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/student-class-histories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/student-class-histories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/student-class-histories/{id}/>
 - **Résumé :** Mettre à jour — historiques de classe
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1490,7 +1490,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/student-class-histories/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/student-class-histories/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/student-class-histories/{id}/>
 - **Résumé :** Supprimer — historiques de classe
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1502,7 +1502,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/bulk/imports/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/bulk/imports/>
+- **URL de production :** <https://api.b-shule.com/api/bulk/imports/>
 - **Résumé :** Lister les imports récents
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1512,7 +1512,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/bulk/imports/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/bulk/imports/>
+- **URL de production :** <https://api.b-shule.com/api/bulk/imports/>
 - **Résumé :** Prévisualiser un import CSV
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1522,7 +1522,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/bulk/imports/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/bulk/imports/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/bulk/imports/{id}/>
 - **Résumé :** Consulter — Imports en masse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1532,7 +1532,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/bulk/imports/{id}/commit/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/bulk/imports/{id}/commit/>
+- **URL de production :** <https://api.b-shule.com/api/bulk/imports/{id}/commit/>
 - **Résumé :** Créer — Imports en masse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1542,7 +1542,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/bulk/imports/{id}/rows/{row_number}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/bulk/imports/{id}/rows/{row_number}/>
+- **URL de production :** <https://api.b-shule.com/api/bulk/imports/{id}/rows/{row_number}/>
 - **Résumé :** Mettre à jour — Imports en masse
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer), `row_number` (chemin, obligatoire, integer)
@@ -1554,7 +1554,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/audit/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/audit/>
+- **URL de production :** <https://api.b-shule.com/api/audit/>
 - **Résumé :** Lister — Journal d'audit
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `action` (requête, facultatif, string), `entity` (requête, facultatif, string), `entity_id` (requête, facultatif, string), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string), `user` (requête, facultatif, integer)
@@ -1564,19 +1564,19 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/audit/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/audit/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/audit/{id}/>
 - **Résumé :** Consulter — Journal d'audit
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
 - **Corps :** Aucun corps déclaré.
-- **Réponses :** `200` — Requête traitée avec succès.; application/json : `AuditLog` — `id` *, `user`, `school`, `action` *, `entity` *, `entity_id` *, `before`, `after`, `ip`, `timestamp` *
+- **Réponses :** `200` — Requête traitée avec succès.; application/json : `AuditLog` — `id` *, `user`, `user_name` *, `school`, `school_name` *, `action` *, `action_display` *, `entity` *, `entity_display` *, `entity_id` *, `entity_repr`, `summary` *, `changes` *, `before`, `after`, `ip`, `timestamp` *
 - **Description :** Consulter — Journal d'audit. Les paramètres, le corps de la requête et la réponse sont décrits dans les schémas ci-dessous. Les contrôles d'accès et de périmètre propres à cette route sont appliqués par le serveur.
 
 ## Lignes de paie
 
 ### `GET /api/payslip-lines/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslip-lines/>
+- **URL de production :** <https://api.b-shule.com/api/payslip-lines/>
 - **Résumé :** Lister — lignes de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `payslip` (requête, facultatif, integer), `search` (requête, facultatif, string), `type` (requête, facultatif, valeurs : `DEDUCTION`, `EARNING`)
@@ -1586,7 +1586,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/payslip-lines/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslip-lines/>
+- **URL de production :** <https://api.b-shule.com/api/payslip-lines/>
 - **Résumé :** Créer — lignes de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1596,7 +1596,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/payslip-lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslip-lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslip-lines/{id}/>
 - **Résumé :** Consulter — lignes de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1606,7 +1606,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/payslip-lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslip-lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslip-lines/{id}/>
 - **Résumé :** Remplacer — lignes de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1616,7 +1616,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/payslip-lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslip-lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslip-lines/{id}/>
 - **Résumé :** Mettre à jour — lignes de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1626,7 +1626,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/payslip-lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/payslip-lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/payslip-lines/{id}/>
 - **Résumé :** Supprimer — lignes de paie
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1638,7 +1638,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/me/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/me/>
+- **URL de production :** <https://api.b-shule.com/api/me/>
 - **Résumé :** Consulter mon profil
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1648,7 +1648,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/me/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/me/>
+- **URL de production :** <https://api.b-shule.com/api/me/>
 - **Résumé :** Modifier mon profil
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1658,7 +1658,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/me/active-school/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/me/active-school/>
+- **URL de production :** <https://api.b-shule.com/api/me/active-school/>
 - **Résumé :** Choisir l'établissement actif
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1668,7 +1668,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/me/active-school/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/me/active-school/>
+- **URL de production :** <https://api.b-shule.com/api/me/active-school/>
 - **Résumé :** Réinitialiser l'établissement actif
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1678,7 +1678,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/me/active-school-year/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/me/active-school-year/>
+- **URL de production :** <https://api.b-shule.com/api/me/active-school-year/>
 - **Résumé :** Choisir l'année scolaire active
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1688,7 +1688,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/me/active-school-year/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/me/active-school-year/>
+- **URL de production :** <https://api.b-shule.com/api/me/active-school-year/>
 - **Résumé :** Réinitialiser l'année scolaire active
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1700,7 +1700,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/settings/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/settings/>
+- **URL de production :** <https://api.b-shule.com/api/settings/>
 - **Résumé :** Lister — paramètres d'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1710,7 +1710,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/settings/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/settings/>
+- **URL de production :** <https://api.b-shule.com/api/settings/>
 - **Résumé :** Créer — paramètres d'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1720,7 +1720,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/settings/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/settings/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/settings/{id}/>
 - **Résumé :** Consulter — paramètres d'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1730,7 +1730,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/settings/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/settings/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/settings/{id}/>
 - **Résumé :** Remplacer — paramètres d'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1740,7 +1740,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/settings/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/settings/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/settings/{id}/>
 - **Résumé :** Mettre à jour — paramètres d'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1750,7 +1750,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/settings/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/settings/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/settings/{id}/>
 - **Résumé :** Supprimer — paramètres d'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1760,7 +1760,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/settings/current/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/settings/current/>
+- **URL de production :** <https://api.b-shule.com/api/settings/current/>
 - **Résumé :** Lister — Paramètres d'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1772,7 +1772,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/staff/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/staff/>
+- **URL de production :** <https://api.b-shule.com/api/staff/>
 - **Résumé :** Lister — membres du personnel
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `direction` (requête, facultatif, integer), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string), `staff_type` (requête, facultatif, valeurs : `admin`, `support`, `teacher`)
@@ -1782,7 +1782,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/staff/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/staff/>
+- **URL de production :** <https://api.b-shule.com/api/staff/>
 - **Résumé :** Créer — membres du personnel
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1792,7 +1792,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/staff/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/staff/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/staff/{id}/>
 - **Résumé :** Consulter — membres du personnel
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1802,7 +1802,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/staff/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/staff/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/staff/{id}/>
 - **Résumé :** Remplacer — membres du personnel
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1812,7 +1812,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/staff/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/staff/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/staff/{id}/>
 - **Résumé :** Mettre à jour — membres du personnel
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1822,7 +1822,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/staff/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/staff/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/staff/{id}/>
 - **Résumé :** Supprimer — membres du personnel
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1834,7 +1834,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attachments/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attachments/>
+- **URL de production :** <https://api.b-shule.com/api/attachments/>
 - **Résumé :** Lister — pièces justificatives
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string), `transaction` (requête, facultatif, integer)
@@ -1844,7 +1844,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/attachments/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attachments/>
+- **URL de production :** <https://api.b-shule.com/api/attachments/>
 - **Résumé :** Créer — pièces justificatives
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1854,7 +1854,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attachments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attachments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attachments/{id}/>
 - **Résumé :** Consulter — pièces justificatives
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1864,7 +1864,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/attachments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attachments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attachments/{id}/>
 - **Résumé :** Remplacer — pièces justificatives
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1874,7 +1874,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/attachments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attachments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attachments/{id}/>
 - **Résumé :** Mettre à jour — pièces justificatives
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1884,7 +1884,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/attachments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attachments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attachments/{id}/>
 - **Résumé :** Supprimer — pièces justificatives
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1896,7 +1896,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attendance/corrections/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/corrections/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/corrections/>
 - **Résumé :** Lister — corrections de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `line` (requête, facultatif, integer), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -1906,7 +1906,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/attendance/corrections/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/corrections/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/corrections/>
 - **Résumé :** Créer — corrections de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1916,7 +1916,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attendance/corrections/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/corrections/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/corrections/{id}/>
 - **Résumé :** Consulter — corrections de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1926,7 +1926,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attendance/lines/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/lines/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/lines/>
 - **Résumé :** Lister — lignes de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string), `session` (requête, facultatif, integer), `staff` (requête, facultatif, integer), `status` (requête, facultatif, valeurs : `ABSENT`, `LATE`, `PRESENT`)
@@ -1936,7 +1936,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/attendance/lines/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/lines/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/lines/>
 - **Résumé :** Créer — lignes de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1946,7 +1946,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attendance/lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/lines/{id}/>
 - **Résumé :** Consulter — lignes de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1956,7 +1956,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/attendance/lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/lines/{id}/>
 - **Résumé :** Remplacer — lignes de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1966,7 +1966,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/attendance/lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/lines/{id}/>
 - **Résumé :** Mettre à jour — lignes de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1976,7 +1976,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/attendance/lines/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/lines/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/lines/{id}/>
 - **Résumé :** Supprimer — lignes de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -1986,7 +1986,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attendance/reports/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/reports/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/reports/>
 - **Résumé :** Consulter les rapports de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -1996,7 +1996,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attendance/sessions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/>
 - **Résumé :** Lister — Présences
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `date` (requête, facultatif, date), `direction` (requête, facultatif, integer), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string), `status` (requête, facultatif, valeurs : `OPEN`, `VALIDATED`)
@@ -2006,7 +2006,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/attendance/sessions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/>
 - **Résumé :** Créer — Présences
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2016,7 +2016,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/attendance/sessions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/{id}/>
 - **Résumé :** Consulter — Présences
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2026,7 +2026,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/attendance/sessions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/{id}/>
 - **Résumé :** Remplacer — Présences
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2036,7 +2036,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/attendance/sessions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/{id}/>
 - **Résumé :** Mettre à jour — Présences
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2046,7 +2046,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/attendance/sessions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/{id}/>
 - **Résumé :** Supprimer — Présences
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2056,7 +2056,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/attendance/sessions/{id}/mark-all-present/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/{id}/mark-all-present/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/{id}/mark-all-present/>
 - **Résumé :** Marquer tous les élèves présents
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2066,7 +2066,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/attendance/sessions/{id}/unlock/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/{id}/unlock/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/{id}/unlock/>
 - **Résumé :** Déverrouiller une séance de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2076,7 +2076,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/attendance/sessions/{id}/validate/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/attendance/sessions/{id}/validate/>
+- **URL de production :** <https://api.b-shule.com/api/attendance/sessions/{id}/validate/>
 - **Résumé :** Valider une séance de présence
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2088,7 +2088,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/finance/revenue-allocation/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/finance/revenue-allocation/>
+- **URL de production :** <https://api.b-shule.com/api/finance/revenue-allocation/>
 - **Résumé :** Consulter le rapport de répartition des recettes
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2100,7 +2100,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/allocation-rules/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocation-rules/>
+- **URL de production :** <https://api.b-shule.com/api/allocation-rules/>
 - **Résumé :** Lister — règles d'affectation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (requête, facultatif, string), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string), `source_type` (requête, facultatif, valeurs : `BANK_DEPOSIT`, `EXPENSE`, `OTHER_INCOME`, `SALARY_ADVANCE`, `SALARY_PAYMENT`, `STUDENT_PAYMENT`)
@@ -2110,7 +2110,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/allocation-rules/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocation-rules/>
+- **URL de production :** <https://api.b-shule.com/api/allocation-rules/>
 - **Résumé :** Créer — règles d'affectation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2120,7 +2120,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/allocation-rules/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocation-rules/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/allocation-rules/{id}/>
 - **Résumé :** Consulter — règles d'affectation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2130,7 +2130,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/allocation-rules/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocation-rules/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/allocation-rules/{id}/>
 - **Résumé :** Remplacer — règles d'affectation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2140,7 +2140,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/allocation-rules/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocation-rules/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/allocation-rules/{id}/>
 - **Résumé :** Mettre à jour — règles d'affectation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2150,7 +2150,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/allocation-rules/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/allocation-rules/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/allocation-rules/{id}/>
 - **Résumé :** Supprimer — règles d'affectation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2162,7 +2162,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/fee-items/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-items/>
+- **URL de production :** <https://api.b-shule.com/api/fee-items/>
 - **Résumé :** Lister — rubriques de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `direction` (requête, facultatif, integer), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -2172,7 +2172,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/fee-items/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-items/>
+- **URL de production :** <https://api.b-shule.com/api/fee-items/>
 - **Résumé :** Créer — rubriques de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2182,7 +2182,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/fee-items/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-items/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-items/{id}/>
 - **Résumé :** Consulter — rubriques de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2192,7 +2192,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/fee-items/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-items/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-items/{id}/>
 - **Résumé :** Remplacer — rubriques de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2202,7 +2202,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/fee-items/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-items/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-items/{id}/>
 - **Résumé :** Mettre à jour — rubriques de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2212,7 +2212,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/fee-items/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-items/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/fee-items/{id}/>
 - **Résumé :** Supprimer — rubriques de frais
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2222,7 +2222,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/fee-items/{id}/configure-scales/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/fee-items/{id}/configure-scales/>
+- **URL de production :** <https://api.b-shule.com/api/fee-items/{id}/configure-scales/>
 - **Résumé :** Configurer les barèmes d'une rubrique
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer), `direction` (requête, facultatif, integer), `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -2234,7 +2234,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/sync/batches/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/sync/batches/>
+- **URL de production :** <https://api.b-shule.com/api/sync/batches/>
 - **Résumé :** Lister — lots de synchronisation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2244,7 +2244,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/sync/changes/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/sync/changes/>
+- **URL de production :** <https://api.b-shule.com/api/sync/changes/>
 - **Résumé :** Lister — Synchronisation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2254,7 +2254,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/sync/devices/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/sync/devices/>
+- **URL de production :** <https://api.b-shule.com/api/sync/devices/>
 - **Résumé :** Lister — appareils de synchronisation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2264,7 +2264,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/sync/devices/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/sync/devices/>
+- **URL de production :** <https://api.b-shule.com/api/sync/devices/>
 - **Résumé :** Créer — appareils de synchronisation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2274,7 +2274,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/sync/status/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/sync/status/>
+- **URL de production :** <https://api.b-shule.com/api/sync/status/>
 - **Résumé :** Lister — Synchronisation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2284,7 +2284,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/sync/upload/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/sync/upload/>
+- **URL de production :** <https://api.b-shule.com/api/sync/upload/>
 - **Résumé :** Créer — Synchronisation
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2296,7 +2296,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/dashboard/super-admin/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/dashboard/super-admin/>
+- **URL de production :** <https://api.b-shule.com/api/dashboard/super-admin/>
 - **Résumé :** Lister — Tableaux de bord
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2306,7 +2306,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/dashboard/super-admin/activity/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/dashboard/super-admin/activity/>
+- **URL de production :** <https://api.b-shule.com/api/dashboard/super-admin/activity/>
 - **Résumé :** Consulter l'activité de la plateforme
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2316,7 +2316,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/dashboard/super-admin/overview/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/dashboard/super-admin/overview/>
+- **URL de production :** <https://api.b-shule.com/api/dashboard/super-admin/overview/>
 - **Résumé :** Lister — Tableaux de bord
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2326,7 +2326,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/dashboard/super-admin/schools/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/dashboard/super-admin/schools/>
+- **URL de production :** <https://api.b-shule.com/api/dashboard/super-admin/schools/>
 - **Résumé :** Lister — établissements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2336,7 +2336,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/dashboard/super-admin/subscriptions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/dashboard/super-admin/subscriptions/>
+- **URL de production :** <https://api.b-shule.com/api/dashboard/super-admin/subscriptions/>
 - **Résumé :** Lister — abonnements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2346,7 +2346,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/dashboard/super-admin/users/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/dashboard/super-admin/users/>
+- **URL de production :** <https://api.b-shule.com/api/dashboard/super-admin/users/>
 - **Résumé :** Lister — utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2358,7 +2358,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/exchange-rates/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/exchange-rates/>
+- **URL de production :** <https://api.b-shule.com/api/exchange-rates/>
 - **Résumé :** Lister — taux de change
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `date` (requête, facultatif, date), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string), `source_currency` (requête, facultatif, valeurs : `CDF`, `USD`), `target_currency` (requête, facultatif, valeurs : `CDF`, `USD`)
@@ -2368,7 +2368,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/exchange-rates/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/exchange-rates/>
+- **URL de production :** <https://api.b-shule.com/api/exchange-rates/>
 - **Résumé :** Créer — taux de change
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2378,7 +2378,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/exchange-rates/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/exchange-rates/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/exchange-rates/{id}/>
 - **Résumé :** Consulter — taux de change
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2388,7 +2388,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/exchange-rates/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/exchange-rates/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/exchange-rates/{id}/>
 - **Résumé :** Remplacer — taux de change
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2398,7 +2398,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/exchange-rates/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/exchange-rates/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/exchange-rates/{id}/>
 - **Résumé :** Mettre à jour — taux de change
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2408,7 +2408,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/exchange-rates/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/exchange-rates/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/exchange-rates/{id}/>
 - **Résumé :** Supprimer — taux de change
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2418,7 +2418,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/exchange-rates/current/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/exchange-rates/current/>
+- **URL de production :** <https://api.b-shule.com/api/exchange-rates/current/>
 - **Résumé :** Consulter le taux de change en vigueur
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2430,7 +2430,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/transactions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/>
 - **Résumé :** Lister — transactions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `allocation_bucket` (requête, facultatif, valeurs : `OPERATIONS`, `PERSONNEL`), `cash_box` (requête, facultatif, integer), `currency` (requête, facultatif, valeurs : `CDF`, `USD`), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string), `status` (requête, facultatif, valeurs : `APPROVED`, `PENDING_APPROVAL`, `POSTED`, `REJECTED`, `REVERSED`), `student` (requête, facultatif, integer), `type` (requête, facultatif, valeurs : `BANK_DEPOSIT`, `EXPENSE`, `OTHER_INCOME`, `SALARY_ADVANCE`, `SALARY_PAYMENT`, `STUDENT_PAYMENT`)
@@ -2440,67 +2440,67 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/transactions/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/>
 - **Résumé :** Créer — transactions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
 - **Corps :** `application/json` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `application/x-www-form-urlencoded` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `multipart/form-data` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`
-- **Réponses :** `201` — Ressource créée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
+- **Réponses :** `201` — Ressource créée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `applied_amount` *, `applied_currency` *, `applied_rate` *, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `pending_reversal` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
 - **Description :** Créer — transactions. Les paramètres, le corps de la requête et la réponse sont décrits dans les schémas ci-dessous. Les contrôles d'accès et de périmètre propres à cette route sont appliqués par le serveur.
 
 ### `GET /api/transactions/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/{id}/>
 - **Résumé :** Consulter — transactions
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
 - **Corps :** Aucun corps déclaré.
-- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
+- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `applied_amount` *, `applied_currency` *, `applied_rate` *, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `pending_reversal` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
 - **Description :** Consulter — transactions. Les paramètres, le corps de la requête et la réponse sont décrits dans les schémas ci-dessous. Les contrôles d'accès et de périmètre propres à cette route sont appliqués par le serveur.
 
 ### `POST /api/transactions/{id}/approve/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/{id}/approve/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/{id}/approve/>
 - **Résumé :** Valider une sortie (promoteur)
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
 - **Corps :** `application/json` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `application/x-www-form-urlencoded` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `multipart/form-data` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`
-- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
+- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `applied_amount` *, `applied_currency` *, `applied_rate` *, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `pending_reversal` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
 - **Description :** Valide une sortie en attente : elle passe à « Approuvé — à décaisser » et attend la sortie d'argent par le percepteur. Une entrée en attente (synchronisation) est comptabilisée.
 
 ### `POST /api/transactions/{id}/disburse/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/{id}/disburse/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/{id}/disburse/>
 - **Résumé :** Décaisser une sortie validée (percepteur)
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
 - **Corps :** `application/json` (facultatif) : `Disburse` — `reference`, `counterparty`; `application/x-www-form-urlencoded` (facultatif) : `Disburse` — `reference`, `counterparty`; `multipart/form-data` (facultatif) : `Disburse` — `reference`, `counterparty`
-- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
+- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `applied_amount` *, `applied_currency` *, `applied_rate` *, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `pending_reversal` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
 - **Description :** Effectue la sortie d'argent d'une dépense validée par le promoteur, sur la caisse du percepteur, dans la limite du solde en espèces. La transaction est alors comptabilisée.
 
 ### `POST /api/transactions/{id}/reject/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/{id}/reject/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/{id}/reject/>
 - **Résumé :** Rejeter une transaction
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
 - **Corps :** `application/json` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `application/x-www-form-urlencoded` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `multipart/form-data` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`
-- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
+- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `applied_amount` *, `applied_currency` *, `applied_rate` *, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `pending_reversal` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
 - **Description :** Rejette une sortie non encore décaissée (en attente ou validée) avec un motif obligatoire.
 
 ### `POST /api/transactions/{id}/reverse/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/{id}/reverse/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/{id}/reverse/>
 - **Résumé :** Extourner une transaction
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
 - **Corps :** `application/json` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `application/x-www-form-urlencoded` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`; `multipart/form-data` (obligatoire) : `Transaction` — `school` *, `cash_box` *, `type` *, `date`, `amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `idempotency_key`
-- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
+- **Réponses :** `200` — Requête traitée avec succès.; application/json : `Transaction` — `id` *, `school` *, `cash_box` *, `type` *, `type_display` *, `flow` *, `number` *, `date`, `amount` *, `signed_amount` *, `currency` *, `exchange_rate`, `applied_amount` *, `applied_currency` *, `applied_rate` *, `method`, `reference`, `reason`, `counterparty`, `student`, `fee_item`, `category`, `payroll_ref`, `allocation_bucket`, `status` *, `status_display` *, `reversal_of` *, `pending_reversal` *, `idempotency_key`, `approved_by` *, `disbursed_by` *, `disbursed_at` *, `posted_at` *, `created_at` *, `updated_at` *
 - **Description :** Crée une écriture inverse liée à l'originale et requiert un motif.
 
 ### `GET /api/transactions/summary/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/transactions/summary/>
+- **URL de production :** <https://api.b-shule.com/api/transactions/summary/>
 - **Résumé :** Consulter le résumé des entrées et sorties
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2512,7 +2512,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/roles/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/roles/>
+- **URL de production :** <https://api.b-shule.com/api/roles/>
 - **Résumé :** Lister — types d'utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `is_active` (requête, facultatif, boolean), `is_system` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -2522,7 +2522,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/roles/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/roles/>
+- **URL de production :** <https://api.b-shule.com/api/roles/>
 - **Résumé :** Créer — types d'utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2532,7 +2532,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/roles/{code}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/roles/{code}/>
+- **URL de production :** <https://api.b-shule.com/api/roles/{code}/>
 - **Résumé :** Consulter — types d'utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string)
@@ -2542,7 +2542,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/roles/{code}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/roles/{code}/>
+- **URL de production :** <https://api.b-shule.com/api/roles/{code}/>
 - **Résumé :** Remplacer — types d'utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string)
@@ -2552,7 +2552,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/roles/{code}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/roles/{code}/>
+- **URL de production :** <https://api.b-shule.com/api/roles/{code}/>
 - **Résumé :** Mettre à jour — types d'utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string)
@@ -2562,7 +2562,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/roles/{code}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/roles/{code}/>
+- **URL de production :** <https://api.b-shule.com/api/roles/{code}/>
 - **Résumé :** Supprimer — types d'utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string)
@@ -2572,7 +2572,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/roles/{code}/reset/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/roles/{code}/reset/>
+- **URL de production :** <https://api.b-shule.com/api/roles/{code}/reset/>
 - **Résumé :** Rétablir les permissions d'un rôle système
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string)
@@ -2584,7 +2584,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/users/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/>
+- **URL de production :** <https://api.b-shule.com/api/users/>
 - **Résumé :** Lister — utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `role` (requête, facultatif, string), `search` (requête, facultatif, string)
@@ -2594,7 +2594,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/users/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/>
+- **URL de production :** <https://api.b-shule.com/api/users/>
 - **Résumé :** Créer — utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2604,7 +2604,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/users/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/>
 - **Résumé :** Consulter — utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2614,7 +2614,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/users/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/>
 - **Résumé :** Remplacer — utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2624,7 +2624,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/users/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/>
 - **Résumé :** Mettre à jour — utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2634,7 +2634,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/users/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/>
 - **Résumé :** Supprimer — utilisateurs
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2644,7 +2644,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/users/{id}/activate/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/activate/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/activate/>
 - **Résumé :** Activer un compte utilisateur
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2654,7 +2654,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/users/{id}/approve/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/approve/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/approve/>
 - **Résumé :** Approuver une inscription
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2664,7 +2664,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/users/{id}/deactivate/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/deactivate/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/deactivate/>
 - **Résumé :** Désactiver un compte utilisateur
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2674,7 +2674,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/users/{id}/reset-password/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/{id}/reset-password/>
+- **URL de production :** <https://api.b-shule.com/api/users/{id}/reset-password/>
 - **Résumé :** Réinitialiser le mot de passe d'un utilisateur
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2684,7 +2684,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/users/pending/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/users/pending/>
+- **URL de production :** <https://api.b-shule.com/api/users/pending/>
 - **Résumé :** Lister les inscriptions en attente
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `role` (requête, facultatif, string), `search` (requête, facultatif, string)
@@ -2696,7 +2696,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/installments/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/installments/>
+- **URL de production :** <https://api.b-shule.com/api/installments/>
 - **Résumé :** Lister — échéances
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `fee_scale` (requête, facultatif, integer), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `rank` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -2706,7 +2706,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/installments/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/installments/>
+- **URL de production :** <https://api.b-shule.com/api/installments/>
 - **Résumé :** Créer — échéances
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2716,7 +2716,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/installments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/installments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/installments/{id}/>
 - **Résumé :** Consulter — échéances
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2726,7 +2726,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/installments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/installments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/installments/{id}/>
 - **Résumé :** Remplacer — échéances
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2736,7 +2736,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/installments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/installments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/installments/{id}/>
 - **Résumé :** Mettre à jour — échéances
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2746,7 +2746,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/installments/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/installments/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/installments/{id}/>
 - **Résumé :** Supprimer — échéances
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2758,7 +2758,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/students/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/students/>
+- **URL de production :** <https://api.b-shule.com/api/students/>
 - **Résumé :** Lister — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `school` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -2768,7 +2768,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/students/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/students/>
+- **URL de production :** <https://api.b-shule.com/api/students/>
 - **Résumé :** Créer — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2778,7 +2778,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/students/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/students/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/students/{id}/>
 - **Résumé :** Consulter — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2788,7 +2788,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/students/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/students/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/students/{id}/>
 - **Résumé :** Remplacer — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2798,7 +2798,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/students/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/students/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/students/{id}/>
 - **Résumé :** Mettre à jour — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2808,7 +2808,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/students/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/students/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/students/{id}/>
 - **Résumé :** Supprimer — élèves
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2818,7 +2818,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/students/{id}/record/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/students/{id}/record/>
+- **URL de production :** <https://api.b-shule.com/api/students/{id}/record/>
 - **Résumé :** Consulter le dossier d'un élève
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2830,7 +2830,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/schools/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/>
+- **URL de production :** <https://api.b-shule.com/api/schools/>
 - **Résumé :** Lister — établissements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `is_active` (requête, facultatif, boolean), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -2840,7 +2840,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/schools/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/>
+- **URL de production :** <https://api.b-shule.com/api/schools/>
 - **Résumé :** Créer — établissements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** Aucun paramètre déclaré.
@@ -2850,7 +2850,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/schools/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{id}/>
 - **Résumé :** Consulter — établissements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2860,7 +2860,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PUT /api/schools/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{id}/>
 - **Résumé :** Remplacer — établissements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2870,7 +2870,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/schools/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{id}/>
 - **Résumé :** Mettre à jour — établissements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2880,7 +2880,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/schools/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{id}/>
 - **Résumé :** Supprimer — établissements
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2890,7 +2890,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/schools/{id}/logo/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{id}/logo/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{id}/logo/>
 - **Résumé :** Téléverser le logo de l'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2900,7 +2900,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/schools/{id}/logo/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{id}/logo/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{id}/logo/>
 - **Résumé :** Supprimer le logo de l'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2910,7 +2910,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/schools/{id}/setup/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{id}/setup/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{id}/setup/>
 - **Résumé :** Initialiser un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer)
@@ -2920,7 +2920,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/schools/{school_pk}/memberships/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/memberships/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/memberships/>
 - **Résumé :** Lister — adhésions à un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `school_pk` (chemin, obligatoire, integer), `ordering` (requête, facultatif, string), `page` (requête, facultatif, integer), `page_size` (requête, facultatif, integer), `search` (requête, facultatif, string)
@@ -2930,7 +2930,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/schools/{school_pk}/memberships/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/memberships/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/memberships/>
 - **Résumé :** Créer — adhésions à un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `school_pk` (chemin, obligatoire, integer)
@@ -2940,7 +2940,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/schools/{school_pk}/memberships/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/memberships/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/memberships/{id}/>
 - **Résumé :** Consulter — adhésions à un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer), `school_pk` (chemin, obligatoire, integer)
@@ -2950,7 +2950,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/schools/{school_pk}/memberships/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/memberships/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/memberships/{id}/>
 - **Résumé :** Mettre à jour — adhésions à un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer), `school_pk` (chemin, obligatoire, integer)
@@ -2960,7 +2960,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/schools/{school_pk}/memberships/{id}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/memberships/{id}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/memberships/{id}/>
 - **Résumé :** Supprimer — adhésions à un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `id` (chemin, obligatoire, integer), `school_pk` (chemin, obligatoire, integer)
@@ -2970,7 +2970,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/schools/{school_pk}/roles/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/roles/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/roles/>
 - **Résumé :** Lister les rôles d'un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `school_pk` (chemin, obligatoire, integer)
@@ -2980,7 +2980,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/schools/{school_pk}/roles/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/roles/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/roles/>
 - **Résumé :** Créer un rôle propre à l'établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `school_pk` (chemin, obligatoire, integer)
@@ -2990,7 +2990,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `GET /api/schools/{school_pk}/roles/{code}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/roles/{code}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/roles/{code}/>
 - **Résumé :** Consulter un rôle dans un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string), `school_pk` (chemin, obligatoire, integer)
@@ -3000,7 +3000,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `PATCH /api/schools/{school_pk}/roles/{code}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/roles/{code}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/roles/{code}/>
 - **Résumé :** Adapter un rôle pour un établissement
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string), `school_pk` (chemin, obligatoire, integer)
@@ -3010,7 +3010,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `DELETE /api/schools/{school_pk}/roles/{code}/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/roles/{code}/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/roles/{code}/>
 - **Résumé :** Supprimer l'adaptation d'un rôle
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string), `school_pk` (chemin, obligatoire, integer)
@@ -3020,7 +3020,7 @@ Ce fichier est un instantané documentaire ; le schéma OpenAPI servi par l’en
 
 ### `POST /api/schools/{school_pk}/roles/{code}/reset/`
 
-- **URL de production :** <https://api.codegrowthalive.com/api/schools/{school_pk}/roles/{code}/reset/>
+- **URL de production :** <https://api.b-shule.com/api/schools/{school_pk}/roles/{code}/reset/>
 - **Résumé :** Rétablir la définition globale d'un rôle
 - **Accès :** Authentification requise ; permissions et périmètre contrôlés par l’API.
 - **Paramètres :** `code` (chemin, obligatoire, string), `school_pk` (chemin, obligatoire, integer)

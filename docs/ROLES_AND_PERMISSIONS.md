@@ -1,6 +1,6 @@
 # Rôles, permissions et approbations
 
-Ce document décrit le contrôle d'accès de CGA Scholar : les types
+Ce document décrit le contrôle d'accès de B-Shule : les types
 d'utilisateurs, les permissions qu'ils portent, le périmètre de données de
 chacun et le circuit d'approbation du promoteur. Il s'adresse aux
 développeurs du frontend et aux administrateurs de la plateforme.
@@ -42,7 +42,7 @@ ne remplace jamais les contrôles de l'API.
 | `cga_admin` | Administrateur | Administration de la plateforme ; seul à créer, modifier, désactiver les comptes et à gérer les types d'utilisateurs. |
 | `promoter` | Promoteur | Lecture globale de l'établissement, paramètres généraux, informations et logo de l'établissement, approbation des opérations sensibles et des décaissements. |
 | `supervisor` | Proviseur | Lecture seule sur les comptes ; suivi de la ponctualité du personnel ; ouverture, validation (verrouillage) et déverrouillage des séances journalières ; gestion des élèves, des inscriptions et des affectations. |
-| `director` | Directeur | Lecture seule **limitée à sa direction** ; corrections de présence. |
+| `director` | Directeur | Lecture seule **limitée à sa direction** ; corrections de présence. Aucune donnée financière. |
 | `prefect` | Préfet | Demandes de sortie (dépenses), soumises au promoteur ; catégories de dépenses. |
 | `cashier` | Caissier / Percepteur | Perception des frais (entrées) et **sortie d'argent** des dépenses validées par le promoteur, sur **sa caisse** ; consultation des élèves, classes, sections, années scolaires, frais et taux de change. |
 | `accountant` | Comptable | Consultation des élèves et des finances ; écritures limitées aux entrées ; rapports financiers. |
@@ -74,6 +74,7 @@ ne remplace jamais les contrôles de l'API.
 | `cashboxes.view` | ✓ | ✓ | | | ✓ | ✓ | ✓ |
 | `exchange_rates.view` | ✓ | ✓ | | | ✓ | ✓ | ✓ |
 | `exchange_rates.manage`, `cashboxes.manage` | ✓ | ✓ | | | | | |
+| `expense_categories.view` | ✓ | ✓ | | | ✓ | ✓ | ✓ |
 | `expense_categories.manage` | ✓ | ✓ | | | ✓ | | |
 | `cash_closures.manage` | ✓ | | | | | ✓ | ✓ |
 | `finance.reports` | ✓ | ✓ | | | ✓ | | ✓ |
@@ -86,8 +87,8 @@ ne remplace jamais les contrôles de l'API.
 La source exacte est `core/rbac.py` (`SYSTEM_ROLES`). Les valeurs en base
 font foi : un administrateur peut les avoir modifiées, globalement ou pour un
 établissement. Quel que soit le tableau, tout membre du personnel lit les
-données de référence (sections, années, classes, taux de change, catégories
-de dépenses, rubriques de frais).
+données de référence (établissement, sections, années, classes). Les
+données financières restent liées aux rôles financiers.
 
 ### Convention des permissions
 
@@ -158,8 +159,13 @@ active ou un rôle) peut **lire** les données de référence nécessaires aux
 écrans, même si son rôle ne les mentionne pas :
 
 `school.view`, `school_years.view`, `directions.view` (sections),
-`classes.view`, `exchange_rates.view`, `expense_categories.view`, `fees.view`
-(rubriques et barèmes de frais).
+`classes.view`.
+
+Aucune donnée financière n'en fait partie (taux de change, catégories de
+dépenses, rubriques et barèmes de frais) : le Directeur ne voit rien des
+finances (retour de test du 07/12/2026). La migration
+`saas.0016_director_without_finance` retire aussi ces permissions des
+définitions du rôle Directeur déjà enregistrées.
 
 Ces permissions apparaissent dans `GET /api/me/` et ne peuvent pas être
 retirées par la configuration d'un rôle. Elles n'autorisent aucune écriture.
@@ -242,6 +248,11 @@ modification, `?reason=` pour une suppression.
 
 Statuts : `PENDING`, `APPROVED`, `REJECTED`, `FAILED`, `CANCELLED`. Chaque
 étape est inscrite au journal d'audit et notifiée.
+
+Une seule demande d'extourne ou de suppression peut être en attente pour un
+même enregistrement (contrainte en base) : une 2e demande renvoie `409` avec
+la demande existante, sans nouvel e-mail. Le champ `pending_reversal` d'une
+transaction indique l'extourne en attente.
 
 ### Sorties d'argent : demande, validation, décaissement
 

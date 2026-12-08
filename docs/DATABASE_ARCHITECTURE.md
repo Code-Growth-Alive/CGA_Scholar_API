@@ -2,7 +2,7 @@
 
 ## Portée et principes
 
-CGA Scholar utilise une base relationnelle commune à plusieurs établissements. Les modèles métier sont généralement rattachés à une école par une clé étrangère `school`, directement ou par l'intermédiaire d'un modèle parent. Les modèles partagés, comme `User`, et les modèles techniques, comme `SequenceCounter`, ne suivent pas tous cette convention.
+B-Shule utilise une base relationnelle commune à plusieurs établissements. Les modèles métier sont généralement rattachés à une école par une clé étrangère `school`, directement ou par l'intermédiaire d'un modèle parent. Les modèles partagés, comme `User`, et les modèles techniques, comme `SequenceCounter`, ne suivent pas tous cette convention.
 
 Le périmètre d'accès à une école est appliqué principalement par la couche applicative. Ce document décrit les relations et garanties présentes dans le code ; il ne constitue pas une garantie d'isolation imposée uniformément par le moteur de base de données.
 
@@ -32,6 +32,7 @@ erDiagram
   FEE_ITEM o|--o{ TRANSACTION : concerns
   CASH_BOX ||--o{ TRANSACTION : records
   TRANSACTION o|--o{ TRANSACTION : reversal_of
+  EXCHANGE_RATE o|--o{ TRANSACTION : exchange_rate
 
   TRANSACTION ||--o{ ALLOCATION : source
   ALLOCATION_RULE ||--o{ ALLOCATION : applies
@@ -53,7 +54,7 @@ erDiagram
 
 ### Lecture du modèle financier
 
-`StudentDebt` n'a pas de clé étrangère directe vers `Transaction`. Le montant payé est calculé à partir des transactions comptabilisées correspondant à l'élève, à la rubrique, à la devise et à la période de l'année scolaire. Le lien illustré entre un élève ou une rubrique et une transaction est facultatif du côté de la transaction.
+`StudentDebt` n'a pas de clé étrangère directe vers `Transaction`. Le montant payé est la somme des `applied_amount` des paiements comptabilisés correspondant à l'élève, à la rubrique et à la période de l'année scolaire, dont `applied_currency` est la devise de la dette. Un paiement dans une autre devise est ainsi converti, au taux enregistré, avant d'être imputé. Le lien illustré entre un élève ou une rubrique et une transaction est facultatif du côté de la transaction.
 
 Les relations `reversal_of` sont autoréférentielles : une transaction peut référencer la transaction qu'elle extourne, et une affectation peut référencer l'affectation qu'elle extourne. Elles ne représentent pas un lien direct entre une transaction et une affectation.
 
@@ -75,6 +76,13 @@ Les appels directs aux modèles, aux gestionnaires ORM ou aux services ne sont p
 - Seules les transactions `POSTED` sont prises en compte dans le solde d'une caisse.
 - La méthode `save()` refuse la modification d'une transaction déjà comptabilisée. Le parcours d'extourne constitue une transition contrôlée : il crée une transaction liée par `reversal_of`, puis passe le statut de l'original à `REVERSED`.
 - L'idempotence des transactions ayant une clé est appliquée par une contrainte unique conditionnelle sur `(school, idempotency_key)`. Une clé `NULL` n'est pas soumise à cette contrainte.
+- Pour un paiement d'élève, `save()` renseigne `applied_amount`, `applied_currency` et `applied_rate` : montant imputé sur la dette, dans la devise de la dette. Si la devise du paiement diffère, il est converti au taux de l'école à la date de l'opération (`exchange_rate`, taux direct ou inverse) ; sans taux, l'enregistrement est refusé. Ces valeurs sont figées : une modification ultérieure du taux ne change pas les paiements passés.
+- `exchange_rate` doit appartenir à la même école que la transaction.
+
+### Journal d'audit et approbations
+
+- `AuditLog` est immuable (ni modification ni suppression). `entity_repr` conserve le libellé lisible de l'objet au moment de l'opération, même s'il est supprimé ensuite.
+- `ApprovalRequest` porte une contrainte unique conditionnelle `unique_pending_approval_per_entity_action` sur `(entity, entity_id, action)` pour les statuts `PENDING` et les actions `reverse` et `delete` : une seule demande d'extourne ou de suppression en attente par objet, même en cas d'envois simultanés.
 
 ### Affectations de recettes
 
@@ -109,6 +117,9 @@ Les migrations suivantes introduisent les ensembles de données décrits dans ce
 - `treasury.0005_transaction_allocation_bucket_allocationrule_and_more` : champ d'affectation budgétaire et modèles de règles, lignes et affectations.
 - `treasury.0006_seed_allocation_rules` : règles par défaut 60/40 pour les écoles existantes.
 - `treasury.0007_transaction_unique_school_transaction_idempotency` : contrainte d'idempotence des transactions par école.
+- `treasury.0009_transaction_applied_amount` : montant imputé sur la dette (conversion de devise) et reprise des paiements existants.
+- `core.0005_audit_repr_pending_approval_unique` : libellé des entrées d'audit et unicité des demandes d'extourne / de suppression en attente.
+- `saas.0016_director_without_finance` : retrait des permissions financières du rôle Directeur.
 - `sync.0001_initial` : appareils, journal de changements, lots, enregistrements entrants et UUID appliqués.
 - `bulk.0001_initial` : travaux d'import et lignes.
 

@@ -1,4 +1,4 @@
-# Données de démonstration — CGA Scholar
+# Données de démonstration — B-Shule
 
 Jeu de données local couvrant les modules SaaS, académique, présence, frais,
 trésorerie et paie.
@@ -8,11 +8,11 @@ trésorerie et paie.
 > ces comptes sur un serveur accessible, ne réutilisez pas ce mot de passe et
 > ne lancez pas `seed_demo` sur l'API de production.
 
-L'API de production est `https://api.codegrowthalive.com/api`. Swagger, le
+L'API de production est `https://api.b-shule.com/api`. Swagger, le
 schéma et ReDoc sont disponibles sur
-[`/api/docs/`](https://api.codegrowthalive.com/api/docs/),
-[`/api/schema/`](https://api.codegrowthalive.com/api/schema/) et
-[`/api/redoc/`](https://api.codegrowthalive.com/api/redoc/). Ces URLs servent
+[`/api/docs/`](https://api.b-shule.com/api/docs/),
+[`/api/schema/`](https://api.b-shule.com/api/schema/) et
+[`/api/redoc/`](https://api.b-shule.com/api/redoc/). Ces URLs servent
 aux intégrations avec de vrais comptes autorisés ; les utilisateurs et données
 ci-dessous existent uniquement dans la base locale ou la base de test. Le
 [catalogue complet des opérations](API_ENDPOINTS.md) détaille les 255 méthodes
@@ -22,7 +22,7 @@ et chemins exposés par le schéma.
 
 ```bash
 # Depuis le dossier contenant manage.py, contre une base locale ou de test
-# isolée. Ne jamais viser api.codegrowthalive.com.
+# isolée. Ne jamais viser api.b-shule.com.
 python manage.py seed_demo
 
 # Réinitialise l'école de démonstration, puis la recrée
@@ -120,7 +120,7 @@ export API_BASE_URL="http://localhost:8000/api"
 ```
 
 Ne remplacez pas cette valeur par l'hôte de production pour employer les
-comptes de démonstration. Sur `https://api.codegrowthalive.com/api`, utilisez
+comptes de démonstration. Sur `https://api.b-shule.com/api`, utilisez
 uniquement des identifiants réels autorisés et des identifiants de ressources
 renvoyés par cet environnement.
 

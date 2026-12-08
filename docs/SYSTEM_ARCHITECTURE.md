@@ -2,7 +2,7 @@
 
 ## Résumé exécutif
 
-CGA Scholar est actuellement un backend Django/DRF multi-établissements. Le
+B-Shule est actuellement un backend Django/DRF multi-établissements. Le
 dépôt ne comprend pas de frontend web ou mobile, de PWA, de service worker ni
 de client offline. L'API, son contrat de synchronisation, les contrôles
 d'accès et les données de l'application sont présents ; le client utilisateur
